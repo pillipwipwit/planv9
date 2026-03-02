@@ -1,0 +1,2936 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1e293b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Planificateur">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<title>Planificateur Hebdomadaire</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f8f9fc; --surface: #fff; --border: #e2e8f0; --border-light: #f1f5f9;
+  --text: #1e293b; --text-secondary: #475569; --text-muted: #94a3b8;
+  --primary: #1e293b; --danger: #ef4444; --warning-bg: #fef3c7; --warning-border: #fde68a;
+  --warning-text: #92400e; --success: #22c55e; --radius: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+button { font-family: inherit; cursor: pointer; }
+select, input { font-family: inherit; }
+
+/* Layout */
+.app { display: flex; height: 100vh; }
+.sidebar { width: 310px; min-width: 310px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.sidebar-header { padding: 16px 16px 0; }
+.sidebar-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.02em; }
+.sidebar-sub { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; }
+.tab-bar { display: flex; gap: 4px; background: var(--border-light); border-radius: 8px; padding: 3px; }
+.tab-btn { flex: 1; padding: 7px 0; font-size: 12px; font-weight: 600; border-radius: 6px; border: none; background: transparent; color: var(--text-muted); transition: all .15s; }
+.tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.sidebar-body { flex: 1; overflow: auto; padding: 12px 16px; }
+
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.top-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; flex-wrap: wrap; gap: 8px; }
+.top-left, .top-right { display: flex; align-items: center; gap: 8px; }
+.week-label { font-size: 15px; font-weight: 600; margin-left: 8px; }
+
+/* Buttons */
+.btn-primary { padding: 10px 20px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-weight: 600; font-size: 14px; }
+.btn-secondary { padding: 6px 14px; background: var(--surface); color: var(--text-secondary); border: 1px solid var(--border); border-radius: 7px; font-weight: 500; font-size: 13px; }
+.btn-nav { width: 32px; height: 32px; background: var(--surface); color: var(--text-secondary); border: 1px solid var(--border); border-radius: 7px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.btn-tiny { background: none; border: none; font-size: 11px; color: #3b82f6; font-weight: 500; padding: 0; }
+.btn-tiny.danger { color: var(--danger); }
+.btn-danger-outline { padding: 6px 14px; background: var(--surface); color: var(--danger); border: 1px solid #fecaca; border-radius: 7px; font-weight: 500; font-size: 12px; }
+
+/* Cards */
+.goal-card, .event-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
+.goal-card.overlappable { border-style: dashed; border-width: 1.5px; }
+.card-header { display: flex; align-items: center; gap: 8px; }
+.color-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.card-title { font-weight: 600; font-size: 13px; flex: 1; }
+.card-meta { font-size: 11px; color: #64748b; margin-top: 4px; padding-left: 18px; }
+.card-actions { display: flex; gap: 6px; margin-top: 6px; padding-left: 18px; }
+.badge { font-size: 10px; padding: 1px 6px; border-radius: 4px; display: inline-block; }
+
+/* Warning */
+.warning-box { margin-top: 16px; padding: 12px; background: var(--warning-bg); border-radius: var(--radius); border: 1px solid var(--warning-border); }
+.warning-title { font-weight: 600; font-size: 13px; color: var(--warning-text); margin-bottom: 6px; }
+.warning-item { font-size: 12px; color: #78350f; margin-bottom: 3px; }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.4); z-index: 200; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border-radius: 14px; width: 460px; max-height: 90vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-light); }
+.modal-header h3 { font-size: 17px; font-weight: 600; }
+.modal-close { border: none; background: var(--border-light); border-radius: 6px; width: 28px; height: 28px; font-size: 14px; color: #64748b; display: flex; align-items: center; justify-content: center; }
+.modal-body { padding: 16px 20px 20px; }
+.modal-footer { margin-top: 12px; }
+
+/* Form */
+.field { margin-bottom: 14px; }
+.field label.field-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; letter-spacing: 0.02em; }
+.field .hint { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+.field input, .field select { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 14px; outline: none; background: #fafbfd; color: var(--text); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.chip-group { display: flex; gap: 8px; }
+.chip { padding: 6px 14px; border-radius: 7px; border: none; font-size: 12px; font-weight: 600; transition: all .15s; }
+.chip.active { background: var(--primary); color: #fff; }
+.chip:not(.active) { background: var(--border-light); color: var(--text-secondary); }
+.color-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+.color-swatch { width: 28px; height: 28px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; }
+.color-swatch.active { border: 3px solid var(--primary); }
+.cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cat-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 500; text-align: left; color: #64748b; transition: all .15s; }
+.cat-btn.active { border-width: 2px; }
+.cat-btn .blocking-label { font-size: 9px; display: block; color: var(--danger); margin-top: 1px; }
+.blocking-notice { padding: 8px 12px; background: #fef2f2; border-radius: 7px; margin-bottom: 14px; font-size: 12px; color: #991b1b; display: flex; align-items: center; gap: 6px; }
+
+.toggle-wrap { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; transition: all .15s; }
+.toggle-wrap.on { background: #ecfdf5; border-color: #86efac; }
+.toggle-track { width: 40px; height: 22px; border-radius: 11px; background: #cbd5e1; position: relative; transition: background .2s; flex-shrink: 0; }
+.toggle-wrap.on .toggle-track { background: var(--success); }
+.toggle-thumb { width: 18px; height: 18px; border-radius: 9px; background: #fff; position: absolute; top: 2px; left: 2px; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.toggle-wrap.on .toggle-thumb { left: 20px; }
+.toggle-label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.toggle-wrap.on .toggle-label { color: #166534; }
+
+/* Grid */
+.grid-container { flex: 1; overflow: auto; position: relative; }
+.grid-header { display: grid; grid-template-columns: 50px repeat(7, 1fr); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: #fafbfd; z-index: 10; }
+.grid-header-cell { padding: 8px 4px; text-align: center; cursor: pointer; border-radius: 6px; margin: 4px 2px; font-weight: 600; font-size: 13px; color: var(--text-secondary); transition: all .15s; }
+.grid-header-cell.active { background: var(--primary); color: #fff; }
+.grid-header-cell .date { font-size: 11px; font-weight: 400; opacity: 0.7; }
+.grid-body { display: grid; grid-template-columns: 50px repeat(7, 1fr); }
+.time-col .time-label { height: 72px; font-size: 10px; color: var(--text-muted); text-align: right; padding-right: 6px; border-top: 1px solid var(--border-light); }
+.day-col { position: relative; border-left: 1px solid var(--border-light); }
+.day-col .hour-row { height: 72px; border-top: 1px solid var(--border-light); position: relative; }
+.half-hour-mark { position: absolute; top: 50%; left: 0; right: 0; border-top: 1px dashed var(--border-light); opacity: 0.5; }
+
+/* Events on grid */
+.grid-event { position: absolute; left: 2px; right: 2px; border-radius: 5px; padding: 2px 5px; font-size: 11px; color: #fff; font-weight: 500; overflow: hidden; line-height: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.15); cursor: pointer; }
+.grid-event.fixed { opacity: 0.9; }
+.grid-event.task { border: 1px solid rgba(255,255,255,0.3); cursor: grab; }
+.grid-event.task.overlappable { border: 1.5px dashed rgba(255,255,255,0.6); }
+.grid-event.task.overlappable-placed { left: 55%; }
+.grid-event.trajet { background-size: 8px 8px; }
+.grid-event .ev-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid-event .ev-time { font-size: 10px; opacity: 0.85; }
+
+/* Daily view */
+.daily-view { flex: 1; overflow: auto; padding: 20px; }
+.daily-title { font-size: 22px; font-weight: 700; margin: 0 0 20px; }
+.daily-item { display: flex; align-items: stretch; margin-bottom: 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.daily-item .color-bar { width: 5px; flex-shrink: 0; }
+.daily-item .content { padding: 12px 16px; flex: 1; }
+.daily-item .name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.daily-item .meta { font-size: 13px; color: #64748b; margin-top: 2px; }
+.daily-item .tags { font-size: 11px; margin-top: 4px; display: flex; gap: 6px; }
+
+/* Legend */
+.legend { display: flex; gap: 10px; margin-bottom: 12px; font-size: 11px; color: #64748b; }
+.legend-item { display: flex; align-items: center; gap: 3px; }
+.legend-bar { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
+.legend-bar.dashed { border: 1.5px dashed #3b82f6; background: transparent; }
+
+/* Sync tab */
+.sync-section { margin-bottom: 18px; }
+.sync-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+.sync-input-group { display: flex; gap: 6px; margin-bottom: 8px; }
+.sync-input-group input { flex: 1; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: #fafbfd; outline: none; }
+.sync-status { font-size: 11px; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.sync-status.idle { background: var(--border-light); color: var(--text-muted); }
+.sync-status.loading { background: #eff6ff; color: #1d4ed8; }
+.sync-status.success { background: #ecfdf5; color: #166534; }
+.sync-status.error { background: #fef2f2; color: #991b1b; }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.sync-dot.idle { background: #cbd5e1; }
+.sync-dot.loading { background: #3b82f6; animation: pulse 1s infinite; }
+.sync-dot.success { background: #22c55e; }
+.sync-dot.error { background: #ef4444; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+.gcal-event { position: relative; }
+.gcal-badge { position: absolute; top: 1px; right: 3px; font-size: 8px; opacity: 0.8; }
+.sync-info { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px; padding: 10px; background: #f0f9ff; border-radius: 6px; border: 1px solid #bae6fd; }
+.sync-info a { color: #0369a1; text-decoration: underline; }
+.sync-event-list { max-height: 200px; overflow: auto; }
+.sync-ev-item { font-size: 11px; padding: 5px 8px; background: var(--border-light); border-radius: 4px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+.sync-ev-item .ev-info { color: var(--text-secondary); }
+.sync-ev-item .ev-day { color: var(--text-muted); font-size: 10px; }
+
+/* Punctual tasks */
+.task-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; transition: opacity .2s; }
+.task-card.done { opacity: 0.5; }
+.task-card .task-check { width: 18px; height: 18px; border-radius: 4px; border: 2px solid var(--border); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; transition: all .15s; }
+.task-card .task-check.checked { background: var(--success); border-color: var(--success); color: #fff; }
+.task-deadline { font-size: 10px; padding: 1px 6px; border-radius: 4px; }
+.task-deadline.overdue { background: #fef2f2; color: #991b1b; }
+.task-deadline.soon { background: #fef3c7; color: #92400e; }
+.task-deadline.ok { background: #ecfdf5; color: #166534; }
+.grid-event.punctual { border-left: 3px solid rgba(255,255,255,0.7); }
+.sleep-zone { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, #f1f5f9, #f1f5f9 3px, #e2e8f0 3px, #e2e8f0 6px); opacity: 0.7; z-index: 1; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.sleep-label { font-size: 14px; opacity: 0.5; }
+.grid-event.task-done { opacity: 0.5; }
+.grid-event.task-done::after { content: '✓'; position: absolute; top: 1px; right: 4px; font-size: 10px; color: #fff; font-weight: 700; }
+.grid-event.task-done .ev-name { text-decoration: line-through; }
+.grid-event.task-shifted { opacity: 0.35; }
+.grid-event.task-shifted::after { content: '→'; position: absolute; top: 1px; right: 4px; font-size: 10px; color: #fff; font-weight: 700; }
+.grid-event.task-shifted .ev-name { font-style: italic; opacity: 0.8; }
+.grid-event.task-skipped { opacity: 0.3; }
+.grid-event.task-skipped::after { content: '⏭'; position: absolute; top: 1px; right: 4px; font-size: 9px; color: #fff; }
+.grid-event.task-skipped .ev-name { text-decoration: line-through; }
+.daily-item.done-item { opacity: 0.55; }
+.daily-item.done-item .name { text-decoration: line-through; }
+.daily-item.shifted-item { opacity: 0.4; }
+.daily-item.shifted-item .name { font-style: italic; }
+.daily-item.skipped-item { opacity: 0.35; }
+.daily-item.skipped-item .name { text-decoration: line-through; }
+.done-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.done-actions button { padding: 5px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; border: none; }
+.done-btn-confirm { background: #dcfce7; color: #166534; }
+.done-btn-confirm.active { background: #166534; color: #fff; }
+.done-btn-shift { background: #dbeafe; color: #1e40af; }
+.done-btn-skip { background: #fef3c7; color: #92400e; }
+.done-btn-remove { background: #fef2f2; color: #991b1b; }
+.done-btn-undo { background: var(--border-light); color: var(--text-secondary); }
+.qe-status-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; padding: 8px; background: var(--border-light); border-radius: 7px; }
+.qe-status-bar button { flex: 1; min-width: 0; padding: 7px 4px; border-radius: 5px; font-size: 10px; font-weight: 600; cursor: pointer; font-family: inherit; border: 1px solid transparent; transition: all .15s; white-space: nowrap; }
+.qe-btn-done { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.qe-btn-done.active { background: #166534; color: #fff; }
+.qe-btn-shift { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+.qe-btn-shift.active { background: #1e40af; color: #fff; }
+.qe-btn-skip { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.qe-btn-skip.active { background: #92400e; color: #fff; }
+.qe-btn-remove { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.qe-btn-undo { background: var(--border-light); color: var(--text-secondary); }
+.stats-bar { display: flex; gap: 12px; padding: 8px 12px; background: var(--border-light); border-radius: 7px; margin-bottom: 12px; font-size: 11px; color: var(--text-secondary); }
+.stats-bar .stat { display: flex; align-items: center; gap: 4px; }
+.stats-bar .stat-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* Notification toast */
+.notif-toast { position: fixed; top: 16px; right: 16px; z-index: 300; background: var(--surface); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.18); border: 1px solid var(--border); padding: 14px 18px; width: 340px; animation: slideIn .3s ease; }
+@keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.notif-toast.hiding { animation: slideOut .3s ease forwards; }
+@keyframes slideOut { to { transform: translateX(120%); opacity: 0; } }
+.notif-toast .toast-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.notif-toast .toast-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.notif-toast .toast-title { font-weight: 600; font-size: 13px; flex: 1; }
+.notif-toast .toast-close { border: none; background: none; font-size: 16px; color: var(--text-muted); cursor: pointer; padding: 0; }
+.notif-toast .toast-body { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; padding-left: 40px; }
+.notif-toast .toast-actions { display: flex; gap: 6px; padding-left: 40px; }
+.notif-toast .toast-actions button { padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; border: none; }
+.toast-btn-done { background: #dcfce7; color: #166534; }
+.toast-btn-wa { background: #25d366; color: #fff; }
+.toast-btn-dismiss { background: var(--border-light); color: var(--text-secondary); }
+
+/* Settings section */
+.settings-section { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-light); }
+.settings-section:last-child { border-bottom: none; }
+.settings-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.settings-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.settings-row label { font-size: 12px; color: var(--text-secondary); flex: 1; }
+.settings-row select, .settings-row input[type="number"] { width: 80px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-family: inherit; background: #fafbfd; }
+.settings-row input[type="tel"] { flex: 1; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-family: inherit; background: #fafbfd; }
+.notif-perm-btn { padding: 8px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; border: none; width: 100%; }
+.notif-perm-btn.granted { background: #dcfce7; color: #166534; }
+.notif-perm-btn.denied { background: #fef2f2; color: #991b1b; }
+.notif-perm-btn.default { background: var(--primary); color: #fff; }
+.pwa-install-btn { padding: 8px 14px; background: #1e293b; color: #fff; border: none; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; width: 100%; display: none; }
+.filter-bar { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+.filter-btn { padding: 3px 8px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface); font-size: 10px; color: var(--text-muted); cursor: pointer; }
+.filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* Quick-edit popover */
+.quick-edit { position: fixed; z-index: 250; background: var(--surface); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.18), 0 0 0 1px var(--border); padding: 14px 16px; width: 280px; }
+.quick-edit .qe-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+.quick-edit .qe-row { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 6px; margin-bottom: 8px; }
+.quick-edit .qe-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.quick-edit select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fafbfd; outline: none; width: 100%; }
+.quick-edit .qe-actions { display: flex; gap: 6px; margin-top: 10px; }
+.quick-edit .qe-actions button { flex: 1; }
+.qe-backdrop { position: fixed; inset: 0; z-index: 249; }
+
+/* ─── Mobile Bottom Nav ───────────────────────────────────────── */
+.mobile-nav { display: none; }
+.mobile-sidebar-toggle { display: none; }
+.sidebar-close { display: none; }
+
+/* ─── Mobile Responsive ───────────────────────────────────────── */
+@media (max-width: 768px) {
+  body { overflow: auto; height: auto; min-height: 100vh; padding-bottom: env(safe-area-inset-bottom, 0); }
+  .app { flex-direction: column; height: auto; min-height: 100vh; }
+
+  /* Sidebar → hidden by default, slide-in overlay */
+  .sidebar { position: fixed; inset: 0; z-index: 150; width: 100%; min-width: 0; transform: translateX(-100%); transition: transform .25s ease; background: var(--surface); }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-header { padding: 16px 16px 0; padding-top: calc(16px + env(safe-area-inset-top, 0)); }
+  .sidebar .sidebar-close { display: block; position: absolute; top: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top, 0)); width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 18px; color: var(--text-secondary); z-index: 5; cursor: pointer; }
+
+  /* Tab bar: scroll horizontal */
+  .tab-bar { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .tab-btn { white-space: nowrap; padding: 8px 6px; font-size: 11px; min-width: 0; flex-shrink: 0; }
+
+  /* Main */
+  .main { min-height: 100vh; }
+  .top-bar { padding: 8px 12px; gap: 6px; padding-top: calc(8px + env(safe-area-inset-top, 0)); }
+  .week-label { font-size: 12px !important; margin-left: 4px !important; }
+  .week-label span { display: block; }
+  .top-right { flex-wrap: wrap; gap: 4px; }
+  .top-right .btn-secondary, .top-right .btn-danger-outline { font-size: 11px !important; padding: 5px 8px !important; }
+
+  /* Grid: scrollable, wider columns */
+  .grid-container { overflow: auto; -webkit-overflow-scrolling: touch; }
+  .grid-header { grid-template-columns: 36px repeat(7, minmax(80px, 1fr)); min-width: 600px; }
+  .grid-header-cell { font-size: 11px; padding: 6px 2px; }
+  .grid-header-cell .date { font-size: 9px; }
+  .grid-body { grid-template-columns: 36px repeat(7, minmax(80px, 1fr)); min-width: 600px; }
+  .time-col .time-label { font-size: 9px; padding-right: 3px; }
+  .grid-event { font-size: 10px; padding: 1px 3px; min-height: 18px; -webkit-tap-highlight-color: transparent; }
+  .grid-event .ev-name { font-size: 10px; }
+  .grid-event .ev-time { font-size: 8px; }
+
+  /* Daily view: primary on mobile */
+  .daily-view { padding: 12px; padding-top: 8px; }
+  .daily-title { font-size: 18px; margin-bottom: 12px; }
+  .daily-item .content { padding: 10px 12px; }
+  .daily-item .name { font-size: 13px; flex-wrap: wrap; }
+  .daily-item .meta { font-size: 12px; }
+  .daily-item .tags { flex-wrap: wrap; }
+  .done-actions button { padding: 8px 14px; font-size: 12px; }
+
+  /* Modals: full screen on mobile */
+  .modal-overlay { align-items: flex-end; }
+  .modal { width: 100%; max-width: 100%; max-height: 100vh; border-radius: 14px 14px 0 0; height: auto; max-height: 95vh; display: flex; flex-direction: column; }
+  .modal-header { flex-shrink: 0; position: sticky; top: 0; background: var(--surface); z-index: 1; border-radius: 14px 14px 0 0; }
+  .modal-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px 20px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0)); }
+  .modal-footer { position: sticky; bottom: 0; background: var(--surface); padding: 12px 0 calc(8px + env(safe-area-inset-bottom, 0)); margin-top: 8px; border-top: 1px solid var(--border-light); }
+  .field input, .field select { font-size: 16px; padding: 10px 12px; } /* Prevent iOS zoom */
+  .chip { padding: 8px 14px; font-size: 13px; }
+  .cat-btn { padding: 10px 12px; font-size: 13px; }
+  .color-swatch { width: 34px; height: 34px; }
+
+  /* Quick-edit: bottom sheet on mobile */
+  .quick-edit { bottom: 0 !important; left: 0 !important; right: 0 !important; top: auto !important; width: 100% !important; border-radius: 14px 14px 0 0 !important; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0)); max-height: 70vh; overflow-y: auto; }
+  .quick-edit select { font-size: 16px; padding: 10px 8px; }
+  .qe-status-bar button { padding: 10px; font-size: 13px; }
+
+  /* Toast: full width */
+  .notif-toast { width: calc(100% - 24px); right: 12px; left: 12px; top: calc(12px + env(safe-area-inset-top, 0)); }
+
+  /* Mobile bottom nav */
+  .mobile-nav { display: flex; position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); z-index: 140; padding-bottom: env(safe-area-inset-bottom, 0); }
+  .mobile-nav button { flex: 1; padding: 10px 0 6px; border: none; background: none; font-size: 20px; color: var(--text-muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: color .15s; }
+  .mobile-nav button span { font-size: 9px; font-weight: 600; }
+  .mobile-nav button.active { color: var(--primary); }
+  /* Hide mobile nav when overlay/sidebar is open */
+  body.modal-open .mobile-nav,
+  body.sidebar-open .mobile-nav { display: none !important; }
+
+  /* Sidebar bottom padding so content isn't hidden behind mobile nav */
+  .sidebar-body { padding-bottom: 80px; }
+
+  /* Mobile sidebar toggle */
+  .mobile-sidebar-toggle { display: flex; }
+
+  /* Stats bar mobile */
+  .stats-bar { flex-wrap: wrap; gap: 8px; }
+}
+
+/* Small phones */
+@media (max-width: 390px) {
+  .top-bar { padding: 6px 8px; }
+  .top-right .btn-secondary, .top-right .btn-danger-outline { font-size: 10px !important; padding: 4px 6px !important; }
+  .btn-nav { width: 28px; height: 28px; font-size: 16px; }
+  .week-label { font-size: 11px !important; }
+  .mobile-nav button { font-size: 18px; padding: 8px 0 4px; }
+  .mobile-nav button span { font-size: 8px; }
+}
+
+/* Tablet landscape */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .sidebar { width: 260px; min-width: 260px; }
+  .tab-btn { font-size: 11px; }
+  .grid-header-cell { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <button class="sidebar-close" onclick="toggleSidebar()">✕</button>
+    <div class="sidebar-header">
+      <div class="sidebar-title">⏱ Planificateur</div>
+      <div class="sidebar-sub">Objectifs, événements & auto-planification</div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="goals" onclick="switchTab('goals')">Objectifs</button>
+        <button class="tab-btn" data-tab="tasks" onclick="switchTab('tasks')">Tâches</button>
+        <button class="tab-btn" data-tab="events" onclick="switchTab('events')">Événements</button>
+        <button class="tab-btn" data-tab="sync" onclick="switchTab('sync')">📅</button>
+        <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙</button>
+      </div>
+    </div>
+    <div class="sidebar-body">
+      <div id="goals-tab"></div>
+      <div id="tasks-tab" style="display:none"></div>
+      <div id="events-tab" style="display:none"></div>
+      <div id="sync-tab" style="display:none"></div>
+      <div id="settings-tab" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="top-bar">
+      <div class="top-left">
+        <button class="btn-nav mobile-sidebar-toggle" onclick="toggleSidebar()">☰</button>
+        <button class="btn-nav" onclick="changeWeek(-1)">‹</button>
+        <button class="btn-secondary" onclick="changeWeek(0)">Aujourd'hui</button>
+        <button class="btn-nav" onclick="changeWeek(1)">›</button>
+        <span class="week-label" id="week-label"></span>
+      </div>
+      <div class="top-right">
+        <button class="btn-secondary" style="font-size:12px" id="btn-sync-topbar" onclick="syncGoogleCalendar()" title="Synchroniser Google Agenda">📅 Sync</button>
+        <button class="btn-secondary" style="font-size:12px" onclick="regenerate()">⟳ Replanifier</button>
+        <button class="btn-danger-outline" onclick="clearAuto()">✕ Effacer auto</button>
+        <button class="btn-secondary" id="btn-back-week" style="display:none" onclick="showWeekView()">Vue semaine</button>
+      </div>
+    </div>
+    <div class="grid-container" id="grid-container"></div>
+    <div class="daily-view" id="daily-view" style="display:none"></div>
+  </div>
+</div>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="mobile-nav" id="mobile-nav">
+  <button onclick="mobileShowView('week')" id="mnav-week" class="active"><span style="font-size:20px">📅</span><span>Semaine</span></button>
+  <button onclick="mobileShowView('today')" id="mnav-today"><span style="font-size:20px">📋</span><span>Aujourd'hui</span></button>
+  <button onclick="mobileNavTab('goals')" id="mnav-goals"><span style="font-size:20px">🎯</span><span>Objectifs</span></button>
+  <button onclick="mobileNavTab('tasks')" id="mnav-tasks"><span style="font-size:20px">📌</span><span>Tâches</span></button>
+  <button onclick="mobileNavTab('settings')" id="mnav-settings"><span style="font-size:20px">⚙️</span><span>Réglages</span></button>
+</nav>
+
+<!-- Goal Modal -->
+<div class="modal-overlay" id="goal-modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="goal-modal-title">Nouvel objectif</h3>
+      <button class="modal-close" onclick="closeGoalModal()">✕</button>
+    </div>
+    <div class="modal-body" id="goal-modal-body"></div>
+  </div>
+</div>
+
+<!-- Event Modal -->
+<div class="modal-overlay" id="event-modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="event-modal-title">Nouvel événement</h3>
+      <button class="modal-close" onclick="closeEventModal()">✕</button>
+    </div>
+    <div class="modal-body" id="event-modal-body"></div>
+  </div>
+</div>
+
+<!-- Task Modal -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="task-modal-title">Nouvelle tâche</h3>
+      <button class="modal-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <div class="modal-body" id="task-modal-body"></div>
+  </div>
+</div>
+
+<!-- Quick Edit Popover -->
+<div id="qe-backdrop" class="qe-backdrop" style="display:none" onclick="closeQuickEdit()"></div>
+<div id="quick-edit" class="quick-edit" style="display:none"></div>
+
+<!-- Notification Toast Container -->
+<div id="toast-container"></div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────────────────────
+const DAYS = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+const DAY_SHORT = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+const defaultWake = [6,6,6,6,6,8,8]; // Mon-Sun
+const defaultSleep = [22,22,22,22,22,23,23];
+let wakeHours = JSON.parse(localStorage.getItem("ts-wake-hours")||"null") || defaultWake.slice();
+let sleepHours = JSON.parse(localStorage.getItem("ts-sleep-hours")||"null") || defaultSleep.slice();
+const SLOT_MIN = 5;
+const SLOTS_PER_HOUR = 60/SLOT_MIN;
+const HOUR_H = 72;
+// Grid range = widest range across all days
+let START_HOUR, END_HOUR, TOTAL_SLOTS;
+function recalcGrid(){
+  START_HOUR = Math.min(...wakeHours);
+  END_HOUR = Math.max(...sleepHours);
+  TOTAL_SLOTS = (END_HOUR-START_HOUR)*SLOTS_PER_HOUR;
+}
+recalcGrid();
+// Per-day slot bounds
+const dayStartSlot = d => (wakeHours[d]-START_HOUR)*SLOTS_PER_HOUR;
+const dayEndSlot = d => (sleepHours[d]-START_HOUR)*SLOTS_PER_HOUR;
+
+const EVENT_CATS = [
+  {value:"trajet",label:"🚗 Trajet",color:"#475569"},
+  {value:"travail",label:"💼 Travail",color:"#3b82f6"},
+  {value:"sport",label:"🏋️ Sport",color:"#10b981"},
+  {value:"reunion",label:"📋 Réunion",color:"#6366f1"},
+  {value:"rdv_medical",label:"🏥 RDV Médical",color:"#ef4444"},
+  {value:"repas",label:"🍽️ Repas",color:"#f59e0b"},
+  {value:"cours",label:"🎓 Cours / Formation",color:"#8b5cf6"},
+  {value:"engagement",label:"📌 Engagement fixe",color:"#0ea5e9"},
+  {value:"autre_event",label:"📎 Autre",color:"#94a3b8"},
+];
+
+const TASK_CATS = [
+  {value:"sport",label:"🏋️ Sport",overlap:false,color:"#3b82f6"},
+  {value:"admin",label:"📝 Administratif",overlap:false,color:"#94a3b8"},
+  {value:"formation",label:"📚 Formation / Étude",overlap:false,color:"#8b5cf6"},
+  {value:"projet",label:"🔧 Projet personnel",overlap:false,color:"#f97316"},
+  {value:"sante",label:"❤️ Santé / Bien-être",overlap:false,color:"#ec4899"},
+  {value:"menage",label:"🏠 Ménage / Maison",overlap:false,color:"#14b8a6"},
+  {value:"ecoute",label:"🎧 Écoute (podcast, audio)",overlap:true,color:"#06b6d4"},
+  {value:"social",label:"👥 Social / Famille",overlap:false,color:"#6366f1"},
+  {value:"syndical",label:"✊ Syndical / CSE",overlap:false,color:"#ef4444"},
+  {value:"savate",label:"🥊 Savate / Boxe",overlap:false,color:"#f59e0b"},
+  {value:"autre_task",label:"📎 Autre",overlap:false,color:"#475569"},
+];
+
+const PRIORITIES = [{v:"high",l:"Haute",i:"▲"},{v:"medium",l:"Moyenne",i:"●"},{v:"low",l:"Basse",i:"▼"}];
+const TIME_PREFS = [{v:"morning",l:"Matin (6h–12h)"},{v:"afternoon",l:"Après-midi (12h–18h)"},{v:"evening",l:"Soir (18h–22h)"},{v:"flexible",l:"Flexible"}];
+const COLORS = ["#3b82f6","#ef4444","#22c55e","#f59e0b","#8b5cf6","#ec4899","#06b6d4","#f97316","#6366f1","#14b8a6","#e11d48","#84cc16","#475569","#0ea5e9"];
+
+// ─── State ───────────────────────────────────────────────────────────────────
+let goals = JSON.parse(localStorage.getItem("ts-goals")||"[]");
+let fixedEvents = JSON.parse(localStorage.getItem("ts-events")||"[]");
+let scheduledTasks = JSON.parse(localStorage.getItem("ts-tasks")||"[]");
+let punctualTasks = JSON.parse(localStorage.getItem("ts-punctual")||"[]");
+let unscheduled = [];
+let weekOffset = 0;
+let currentView = "week";
+let selectedDay = 0;
+let editingGoalId = null;
+let editingEventId = null;
+let editingTaskId = null;
+let dragTaskId = null;
+let taskFilter = "all"; // all, todo, done
+
+// Notification & WhatsApp settings
+let notifEnabled = localStorage.getItem("ts-notif-enabled") === "true";
+let notifLeadMin = +(localStorage.getItem("ts-notif-lead") || "15");
+let waEnabled = localStorage.getItem("ts-wa-enabled") === "true";
+let waNumber = localStorage.getItem("ts-wa-number") || "";
+let notifiedTaskIds = new Set(JSON.parse(localStorage.getItem("ts-notified") || "[]"));
+let deferredInstallPrompt = null;
+
+// ─── Google Drive Sync ──────────────────────────────────────────────────────
+let gdClientId = localStorage.getItem("ts-gd-client-id") || "";
+let gdAccessToken = localStorage.getItem("ts-gd-token") || "";
+let gdTokenExpiry = +(localStorage.getItem("ts-gd-token-expiry") || "0");
+let gdFileId = localStorage.getItem("ts-gd-file-id") || "";
+let gdAutoSync = localStorage.getItem("ts-gd-auto-sync") === "true";
+let gdLastSync = localStorage.getItem("ts-gd-last-sync") || "";
+let gdSyncStatus = ""; // idle, syncing, success, error
+let gdTokenClient = null;
+let _syncDebounce = null;
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+const uid = ()=>Math.random().toString(36).slice(2,10);
+const slotToTime = s=>{const t=START_HOUR*60+s*SLOT_MIN;const h=Math.floor(t/60);const m=t%60;return `${h}h${String(m).padStart(2,"0")}`;};
+const timeToSlot = t=>{const[h,m]=t.split("h").map(Number);return Math.round(((h-START_HOUR)*60+(m||0))/SLOT_MIN);};
+const durToSlots = m=>Math.ceil(m/SLOT_MIN);
+// Clamp slot index to valid grid range
+const clampSlot = s => Math.max(0, Math.min(TOTAL_SLOTS, Math.round(s)));
+const save = ()=>{
+  localStorage.setItem("ts-goals",JSON.stringify(goals));
+  localStorage.setItem("ts-events",JSON.stringify(fixedEvents));
+  localStorage.setItem("ts-tasks",JSON.stringify(scheduledTasks));
+  localStorage.setItem("ts-punctual",JSON.stringify(punctualTasks));
+  // Auto-sync to Drive (debounced)
+  if(gdAutoSync && gdAccessToken){
+    clearTimeout(_syncDebounce);
+    _syncDebounce = setTimeout(()=>gdPush(), 2000);
+  }
+};
+
+function getTimePrefRange(p){
+  const clamp = (v) => Math.max(0, Math.min(v, TOTAL_SLOTS));
+  if(p==="morning") return[clamp(timeToSlot(`${Math.max(START_HOUR,6)}h00`)),clamp(timeToSlot("12h00"))];
+  if(p==="afternoon") return[clamp(timeToSlot("12h00")),clamp(timeToSlot("18h00"))];
+  if(p==="evening") return[clamp(timeToSlot("18h00")),clamp(timeToSlot(`${Math.min(END_HOUR,22)}h00`))];
+  return[0,TOTAL_SLOTS];
+}
+
+function getWeekDates(){
+  const now=new Date();const dow=now.getDay();const mo=dow===0?-6:1-dow;
+  const mon=new Date(now);mon.setDate(now.getDate()+mo+weekOffset*7);
+  return DAYS.map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return d;});
+}
+const fmtDate=d=>`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+const isEventBlocking=ev=>isTrajetCat(ev.category)||ev.blocking===true;
+const isBlockingCat=(c,evObj)=>{if(evObj) return isEventBlocking(evObj); return c==="trajet";};
+
+// Filter events visible on current weekOffset: recurring events always, non-recurring only on their week
+function visibleEvents(){
+  return fixedEvents.filter(ev => ev.isRecurring || ev.isRecurring===undefined || ev.eventWeekOffset===undefined || ev.eventWeekOffset===weekOffset);
+}
+
+// Generate virtual trajet blocks from event trajetBefore/trajetAfter
+function getTrajetBlocks(events){
+  const blocks = [];
+  events.forEach(ev => {
+    if(ev.category === 'trajet') return; // Skip actual trajet events
+    const before = ev.trajetBefore || 0;
+    const after = ev.trajetAfter || 0;
+    if(before > 0){
+      const evStartSlot = timeToSlot(ev.startTime);
+      const trajetStartSlot = Math.max(0, evStartSlot - (before / SLOT_MIN));
+      blocks.push({
+        id: ev.id + '_tb',
+        name: '🚗 Trajet → ' + ev.name,
+        day: ev.day,
+        startTime: slotToTime(trajetStartSlot),
+        endTime: ev.startTime,
+        category: 'trajet',
+        color: '#475569',
+        blocking: true,
+        isVirtualTrajet: true,
+        parentEventId: ev.id,
+        isRecurring: ev.isRecurring,
+        eventWeekOffset: ev.eventWeekOffset,
+      });
+    }
+    if(after > 0){
+      const evEndSlot = timeToSlot(ev.endTime);
+      const trajetEndSlot = Math.min(TOTAL_SLOTS, evEndSlot + (after / SLOT_MIN));
+      blocks.push({
+        id: ev.id + '_ta',
+        name: ev.name + ' → 🚗 Trajet',
+        day: ev.day,
+        startTime: ev.endTime,
+        endTime: slotToTime(trajetEndSlot),
+        category: 'trajet',
+        color: '#475569',
+        blocking: true,
+        isVirtualTrajet: true,
+        parentEventId: ev.id,
+        isRecurring: ev.isRecurring,
+        eventWeekOffset: ev.eventWeekOffset,
+      });
+    }
+  });
+  return blocks;
+}
+
+// All visible events including virtual trajet blocks
+function allVisibleEvents(){
+  const ve = visibleEvents();
+  return [...ve, ...getTrajetBlocks(ve)];
+}
+const isTrajetCat=c=>c==="trajet";
+
+function makeTimeOptions(){
+  const o=[];for(let h=START_HOUR;h<=END_HOUR;h++)for(let m=0;m<60;m+=SLOT_MIN){if(h===END_HOUR&&m>0)break;o.push(`${h}h${String(m).padStart(2,"0")}`);}return o;
+}
+
+// ─── Auto-Schedule ───────────────────────────────────────────────────────────
+// Key rule: overlappable tasks are NEVER auto-placed on events.
+// They can only be manually dragged there. Auto-scheduling only blocks on events marked as blocking.
+function autoSchedule(){
+  const grid=Array.from({length:7},()=>Array(TOTAL_SLOTS).fill(false));
+
+  // Mark sleep zones as occupied per day
+  for(let d=0;d<7;d++){
+    const ws=dayStartSlot(d), we=dayEndSlot(d);
+    for(let i=0;i<ws;i++) grid[d][i]=true;
+    for(let i=we;i<TOTAL_SLOTS;i++) grid[d][i]=true;
+  }
+
+  // Mark ALL fixed events as occupied for auto-scheduling
+  // No task should ever be auto-placed on any event (blocking or not)
+  // Only manual drag allows overlappable tasks on non-blocking events
+  const weekEvents = allVisibleEvents();
+  weekEvents.forEach(ev=>{
+    const s=clampSlot(timeToSlot(ev.startTime)), e=clampSlot(timeToSlot(ev.endTime));
+    for(let i=s;i<e;i++) grid[ev.day][i]=true;
+  });
+
+  // Mark manual tasks
+  const manual=scheduledTasks.filter(t=>t.manual);
+  manual.forEach(t=>{
+    if(!t.overlappable){
+      const s=clampSlot(timeToSlot(t.startTime)), e=clampSlot(timeToSlot(t.endTime));
+      for(let i=s;i<e;i++) grid[t.day][i]=true;
+    }
+  });
+
+  const result=[...manual];
+  unscheduled=[];
+
+  const priOrd={high:0,medium:1,low:2};
+  const sorted=[...goals].sort((a,b)=>priOrd[a.priority]-priOrd[b.priority]);
+
+  sorted.forEach(goal=>{
+    const need=durToSlots(goal.duration);
+    const isDaily = goal.frequencyType === "daily";
+    const [ps,pe]=getTimePrefRange(goal.preferredTime);
+    const passes=[{s:ps,e:pe},{s:0,e:TOTAL_SLOTS}];
+
+    // Count manual tasks already placed for this goal (done, shifted, skipped, or pending manual)
+    const manualForGoal = manual.filter(t => t.goalId === goal.id);
+
+    if(isDaily){
+      // Daily: place goal.frequency times EACH day
+      let totalMissing = 0;
+      for(let day=0;day<7;day++){
+        // Count manual sessions already on this day for this goal
+        const manualToday = manualForGoal.filter(t => t.day === day).length;
+        let placedToday = manualToday;
+        for(const pass of passes){
+          if(placedToday>=goal.frequency) break;
+          for(let s=pass.s;s<=pass.e-need;s++){
+            if(placedToday>=goal.frequency) break;
+            let fits=true;
+            for(let i=s;i<s+need;i++){if(grid[day][i]){fits=false;break;}}
+            if(fits){
+              for(let i=s;i<s+need;i++) grid[day][i]=true;
+              result.push({id:uid(),goalId:goal.id,name:goal.name,day,startTime:slotToTime(s),endTime:slotToTime(s+need),color:goal.color,category:goal.category,priority:goal.priority,overlappable:goal.overlappable,manual:false});
+              placedToday++;break;
+            }
+          }
+          if(placedToday>0||pass.s===0) break;
+        }
+        // Aggressive retry for this day
+        if(placedToday<goal.frequency){
+          for(let s=0;s<=TOTAL_SLOTS-need;s++){
+            if(placedToday>=goal.frequency) break;
+            let fits=true;
+            for(let i=s;i<s+need;i++){if(grid[day][i]){fits=false;break;}}
+            if(fits){
+              for(let i=s;i<s+need;i++) grid[day][i]=true;
+              result.push({id:uid(),goalId:goal.id,name:goal.name,day,startTime:slotToTime(s),endTime:slotToTime(s+need),color:goal.color,category:goal.category,priority:goal.priority,overlappable:goal.overlappable,manual:false});
+              placedToday++;
+            }
+          }
+        }
+        if(placedToday<goal.frequency) totalMissing += (goal.frequency - placedToday);
+      }
+      if(totalMissing>0) unscheduled.push({...goal,remaining:totalMissing});
+    } else {
+      // Weekly: place goal.frequency times across the whole week
+      // Start count from manual sessions already existing
+      let placed = manualForGoal.length;
+
+      for(let day=0;day<7&&placed<goal.frequency;day++){
+        for(const pass of passes){
+          if(placed>=goal.frequency) break;
+          for(let s=pass.s;s<=pass.e-need;s++){
+            if(placed>=goal.frequency) break;
+            let fits=true;
+            for(let i=s;i<s+need;i++){if(grid[day][i]){fits=false;break;}}
+            if(fits){
+              for(let i=s;i<s+need;i++) grid[day][i]=true;
+              result.push({id:uid(),goalId:goal.id,name:goal.name,day,startTime:slotToTime(s),endTime:slotToTime(s+need),color:goal.color,category:goal.category,priority:goal.priority,overlappable:goal.overlappable,manual:false});
+              placed++;break;
+            }
+          }
+          if(placed>0||pass.s===0) break;
+        }
+      }
+
+      // Aggressive retry
+      if(placed<goal.frequency){
+        for(let day=0;day<7&&placed<goal.frequency;day++){
+          for(let s=0;s<=TOTAL_SLOTS-need;s++){
+            if(placed>=goal.frequency) break;
+            let fits=true;
+            for(let i=s;i<s+need;i++){if(grid[day][i]){fits=false;break;}}
+            if(fits){
+              for(let i=s;i<s+need;i++) grid[day][i]=true;
+              result.push({id:uid(),goalId:goal.id,name:goal.name,day,startTime:slotToTime(s),endTime:slotToTime(s+need),color:goal.color,category:goal.category,priority:goal.priority,overlappable:goal.overlappable,manual:false});
+              placed++;
+            }
+          }
+        }
+      }
+
+      if(placed<goal.frequency) unscheduled.push({...goal,remaining:goal.frequency-placed});
+    }
+  });
+
+  // ─── Schedule punctual tasks ─────────────────────
+  const dates = getWeekDates();
+  const weekStart = new Date(dates[0]); weekStart.setHours(0,0,0,0);
+  const weekEnd = new Date(dates[6]); weekEnd.setHours(23,59,59,999);
+
+  const punctualForWeek = punctualTasks.filter(t => {
+    if(t.done) return false;
+    if(t.scheduled && t.scheduledWeekOffset === weekOffset) return false; // already manually placed this week
+    // Show if: no deadline, or deadline falls within or after this week
+    if(t.deadline){
+      const dl = new Date(t.deadline); dl.setHours(23,59,59);
+      return dl >= weekStart;
+    }
+    // If preferredDay set and is in this week
+    if(t.preferredDate){
+      const pd = new Date(t.preferredDate);
+      return pd >= weekStart && pd <= weekEnd;
+    }
+    return true; // no deadline, no preferred date → always show
+  });
+
+  const priOrdP = {high:0,medium:1,low:2};
+  punctualForWeek.sort((a,b) => {
+    // Deadline first (earliest deadline first), then priority
+    if(a.deadline && !b.deadline) return -1;
+    if(!a.deadline && b.deadline) return 1;
+    if(a.deadline && b.deadline) return new Date(a.deadline) - new Date(b.deadline);
+    return (priOrdP[a.priority]||1) - (priOrdP[b.priority]||1);
+  });
+
+  punctualForWeek.forEach(task => {
+    const need = durToSlots(task.duration);
+    const [ps,pe] = getTimePrefRange(task.preferredTime || "flexible");
+    let placed = false;
+
+    // Try preferred day first if set
+    let tryDays = [0,1,2,3,4,5,6];
+    if(task.preferredDate){
+      const pd = new Date(task.preferredDate);
+      const dayIdx = DAYS.findIndex((_,i) => dates[i] && dates[i].getFullYear()===pd.getFullYear() && dates[i].getMonth()===pd.getMonth() && dates[i].getDate()===pd.getDate());
+      if(dayIdx >= 0) tryDays = [dayIdx, ...tryDays.filter(d=>d!==dayIdx)];
+    }
+    // If deadline is this week, prioritize days before deadline
+    if(task.deadline){
+      const dl = new Date(task.deadline);
+      const dlDay = DAYS.findIndex((_,i) => dates[i] && dates[i].getFullYear()===dl.getFullYear() && dates[i].getMonth()===dl.getMonth() && dates[i].getDate()===dl.getDate());
+      if(dlDay >= 0) tryDays = tryDays.filter(d => d <= dlDay).concat(tryDays.filter(d => d > dlDay));
+    }
+
+    const passes = [{s:ps,e:pe},{s:0,e:TOTAL_SLOTS}];
+    for(const day of tryDays){
+      if(placed) break;
+      for(const pass of passes){
+        if(placed) break;
+        for(let s=pass.s;s<=pass.e-need;s++){
+          let fits=true;
+          for(let i=s;i<s+need;i++){if(grid[day][i]){fits=false;break;}}
+          if(fits){
+            for(let i=s;i<s+need;i++) grid[day][i]=true;
+            result.push({id:"pt_"+task.id,punctualId:task.id,name:task.name,day,startTime:slotToTime(s),endTime:slotToTime(s+need),color:task.color,category:task.category,priority:task.priority,overlappable:false,manual:false,isPunctual:true});
+            placed=true;break;
+          }
+        }
+        if(placed||pass.s===0) break;
+      }
+    }
+    if(!placed) unscheduled.push({...task,remaining:1,isPunctual:true});
+  });
+
+  // Safety net: verify no auto-placed task overlaps an event
+  const safeResult = result.filter(t => {
+    if(t.manual) return true; // Keep manual tasks as-is
+    const ts = clampSlot(timeToSlot(t.startTime)), te = clampSlot(timeToSlot(t.endTime));
+    for(const ev of weekEvents){
+      if(ev.day !== t.day) continue;
+      const es = clampSlot(timeToSlot(ev.startTime)), ee = clampSlot(timeToSlot(ev.endTime));
+      if(ts < ee && te > es) return false; // Overlap detected, remove task
+    }
+    return true;
+  });
+
+  scheduledTasks=safeResult;
+  save();
+}
+
+// ─── Drop validation ─────────────────────────────────────────────────────────
+// Manual drop rules:
+// - Trajet always blocks everything
+// - Non-overlappable tasks: blocked by ALL events
+// - Overlappable tasks: blocked only by blocking events (trajet + user-marked)
+function canDropAt(task, day, startSlot){
+  const need=timeToSlot(task.endTime)-timeToSlot(task.startTime);
+  const wkEvents = allVisibleEvents();
+  // Check sleep zones
+  const ws=dayStartSlot(day), we=dayEndSlot(day);
+  if(startSlot < ws || startSlot + need > we) return false;
+  // Check events
+  for(let i=startSlot;i<startSlot+need&&i<TOTAL_SLOTS;i++){
+    for(const ev of wkEvents){
+      if(ev.day!==day) continue;
+      const es=clampSlot(timeToSlot(ev.startTime)), ee=clampSlot(timeToSlot(ev.endTime));
+      if(i>=es&&i<ee){
+        if(isTrajetCat(ev.category)) return false; // Trajet blocks everything
+        if(!task.overlappable) return false; // Non-overlappable: blocked by any event
+        if(isEventBlocking(ev)) return false; // Overlappable: blocked by blocking events
+      }
+    }
+  }
+  return true;
+}
+
+// ─── Rendering ───────────────────────────────────────────────────────────────
+function render(){
+  renderSidebar();
+  if(currentView==="week") renderWeekGrid();
+  else renderDailyView();
+  document.getElementById("btn-back-week").style.display=currentView==="day"?"inline-block":"none";
+  const dates=getWeekDates();
+  const stats=getWeekStats();
+  const pct=stats.total>0?Math.round(stats.done/stats.total*100):0;
+  let statsHtml = `✓ ${stats.done}`;
+  if(stats.skipped) statsHtml += ` · ⏭ ${stats.skipped}`;
+  if(stats.shifted) statsHtml += ` · → ${stats.shifted}`;
+  statsHtml += ` / ${stats.total} (${pct}%)`;
+  document.getElementById("week-label").innerHTML=`Semaine du ${fmtDate(dates[0])} au ${fmtDate(dates[6])} <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:8px">${statsHtml}</span>`;
+}
+
+// ─── Sidebar ─────────────────────────────────────────────────────────────────
+function switchTab(tab){
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  ["goals","tasks","events","sync","settings"].forEach(t=>document.getElementById(t+"-tab").style.display=t===tab?"block":"none");
+  if(tab==="sync") renderSyncTab();
+  if(tab==="settings") renderSettingsTab();
+}
+
+function renderSidebar(){
+  // Goals tab
+  let gh=`<button class="btn-primary" style="width:100%;margin-bottom:12px;font-size:13px" onclick="openGoalModal()">+ Nouvel objectif</button>`;
+  gh+=`<div class="legend"><span class="legend-item"><span class="legend-bar" style="background:#3b82f6"></span> Normal</span><span class="legend-item"><span class="legend-bar dashed"></span> Superposable (manuel)</span></div>`;
+
+  if(!goals.length) gh+=`<p style="font-size:13px;color:var(--text-muted);text-align:center">Aucun objectif défini</p>`;
+  goals.forEach(g=>{
+    const pri=PRIORITIES.find(p=>p.v===g.priority);
+    const cat=TASK_CATS.find(c=>c.value===g.category);
+    gh+=`<div class="goal-card ${g.overlappable?'overlappable':''}" ${g.overlappable?`style="border-color:${g.color}"`:''}>`+
+      `<div class="card-header"><div class="color-dot" style="background:${g.color}"></div><span class="card-title">${g.name}</span><span style="font-size:11px;color:var(--text-muted)">${pri?.i||''}</span></div>`+
+      `<div class="card-meta">${g.frequency}×/${g.frequencyType==='daily'?'jour':'sem'} · ${g.duration}min · ${cat?.label||g.category}</div>`+
+      (g.overlappable?`<div style="font-size:10px;color:#166534;margin-top:3px;padding-left:18px">↔ Superposable (placement manuel)</div>`:'')+
+      `<div class="card-actions"><button class="btn-tiny" onclick="openGoalModal('${g.id}')">Modifier</button><button class="btn-tiny danger" onclick="deleteGoal('${g.id}')">Suppr.</button></div></div>`;
+  });
+
+  if(unscheduled.length){
+    gh+=`<div class="warning-box"><div class="warning-title">⚠ Non planifié</div>`;
+    unscheduled.forEach(u=>gh+=`<div class="warning-item">${u.isPunctual?'📌':''} ${u.name}: ${u.remaining} séance(s) manquante(s) ${u.frequencyType==='daily'?'(quotidien)':''}</div>`);
+    gh+=`</div>`;
+  }
+  document.getElementById("goals-tab").innerHTML=gh;
+
+  // Events tab
+  let eh=`<button class="btn-primary" style="width:100%;margin-bottom:12px;font-size:13px" onclick="openEventModal()">+ Nouvel événement</button>`;
+  if(!fixedEvents.length) eh+=`<p style="font-size:13px;color:var(--text-muted);text-align:center">Aucun événement fixe</p>`;
+  fixedEvents.forEach(ev=>{
+    const cat=EVENT_CATS.find(c=>c.value===ev.category);
+    eh+=`<div class="event-card"><div class="card-header"><div class="color-dot" style="background:${ev.color}"></div><span class="card-title">${ev.name}</span>`+
+      (ev.isRecurring?`<span class="badge" style="background:#e0f2fe;color:#0369a1">🔁 Récur.</span>`:`<span class="badge" style="background:#fef3c7;color:#92400e">1×</span>`)+
+      (ev.source==='gcal'?`<span class="badge" style="background:#eff6ff;color:#1d4ed8">📅</span>`:'')+
+      `</div><div class="card-meta">${DAYS[ev.day]} · ${ev.startTime}–${ev.endTime}${(ev.trajetBefore||ev.trajetAfter)?` · 🚗 ${ev.trajetBefore?ev.trajetBefore+'min→':''}${ev.trajetAfter?'→'+ev.trajetAfter+'min':''}`:''}</div>`+
+      `<div style="font-size:10px;margin-top:3px;padding-left:18px"><span class="badge" style="background:var(--border-light);color:var(--text-secondary)">${cat?.label||''}</span>`+
+      (isEventBlocking(ev)?` <span class="badge" style="background:#fef2f2;color:#991b1b">🔒 Bloquant</span>`:'')+
+      `</div><div class="card-actions"><button class="btn-tiny" onclick="openEventModal('${ev.id}')">Modifier</button><button class="btn-tiny danger" onclick="deleteEvent('${ev.id}')">Suppr.</button></div></div>`;
+  });
+  document.getElementById("events-tab").innerHTML=eh;
+
+  // Tasks tab
+  let th=`<button class="btn-primary" style="width:100%;margin-bottom:10px;font-size:13px" onclick="openTaskModal()">+ Nouvelle tâche ponctuelle</button>`;
+  th+=`<div class="filter-bar">
+    <button class="filter-btn ${taskFilter==='all'?'active':''}" onclick="taskFilter='all';render()">Toutes</button>
+    <button class="filter-btn ${taskFilter==='todo'?'active':''}" onclick="taskFilter='todo';render()">À faire</button>
+    <button class="filter-btn ${taskFilter==='done'?'active':''}" onclick="taskFilter='done';render()">Terminées</button>
+  </div>`;
+
+  const filtered=punctualTasks.filter(t=>{
+    if(taskFilter==='todo') return !t.done;
+    if(taskFilter==='done') return t.done;
+    return true;
+  });
+
+  const todoCount=punctualTasks.filter(t=>!t.done).length;
+  const doneCount=punctualTasks.filter(t=>t.done).length;
+  th+=`<div style="font-size:11px;color:var(--text-muted);margin-bottom:10px">${todoCount} à faire · ${doneCount} terminée(s)</div>`;
+
+  if(!filtered.length) th+=`<p style="font-size:13px;color:var(--text-muted);text-align:center">${taskFilter==='done'?'Aucune tâche terminée':'Aucune tâche ponctuelle'}</p>`;
+  filtered.forEach(t=>{
+    const cat=TASK_CATS.find(c=>c.value===t.category);
+    const pri=PRIORITIES.find(p=>p.v===t.priority);
+    let dlBadge='';
+    if(t.deadline && !t.done){
+      const dl=new Date(t.deadline);const now=new Date();
+      const diffDays=Math.ceil((dl-now)/(1000*60*60*24));
+      if(diffDays<0) dlBadge=`<span class="task-deadline overdue">⚠ En retard (${Math.abs(diffDays)}j)</span>`;
+      else if(diffDays<=2) dlBadge=`<span class="task-deadline soon">⏰ ${diffDays===0?"Aujourd'hui":"Dans "+diffDays+"j"}</span>`;
+      else dlBadge=`<span class="task-deadline ok">📅 ${dl.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span>`;
+    }
+    th+=`<div class="task-card ${t.done?'done':''}">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="task-check ${t.done?'checked':''}" onclick="toggleTaskDone('${t.id}')">${t.done?'✓':''}</div>
+        <div class="color-dot" style="background:${t.color}"></div>
+        <span class="card-title" style="${t.done?'text-decoration:line-through;opacity:0.6':''}">${t.name}</span>
+        <span style="font-size:11px;color:var(--text-muted)">${pri?.i||''}</span>
+      </div>
+      <div class="card-meta" style="padding-left:34px">${t.duration}min · ${cat?.label||t.category} ${dlBadge}</div>
+      ${t.preferredDate?`<div style="font-size:10px;color:var(--text-muted);padding-left:34px;margin-top:2px">📌 ${new Date(t.preferredDate).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}</div>`:''}
+      <div class="card-actions" style="padding-left:34px"><button class="btn-tiny" onclick="openTaskModal('${t.id}')">Modifier</button><button class="btn-tiny danger" onclick="deleteTask('${t.id}')">Suppr.</button></div>
+    </div>`;
+  });
+
+  if(punctualTasks.filter(t=>t.done).length>0 && taskFilter!=='done'){
+    th+=`<button class="btn-tiny danger" style="margin-top:10px;font-size:11px" onclick="clearDoneTasks()">🗑 Supprimer les tâches terminées</button>`;
+  }
+
+  document.getElementById("tasks-tab").innerHTML=th;
+}
+
+// ─── Week Grid ───────────────────────────────────────────────────────────────
+function renderWeekGrid(){
+  const container=document.getElementById("grid-container");
+  const daily=document.getElementById("daily-view");
+  container.style.display="block"; daily.style.display="none";
+  const dates=getWeekDates();
+
+  let h=`<div class="grid-header"><div style="padding:10px 4px;font-size:11px;color:var(--text-muted);text-align:center">—</div>`;
+  DAYS.forEach((d,i)=>{
+    h+=`<div class="grid-header-cell" onclick="openDay(${i})"><div>${DAY_SHORT[i]}</div><div class="date">${fmtDate(dates[i])}</div></div>`;
+  });
+  h+=`</div><div class="grid-body"><div class="time-col">`;
+  for(let i=0;i<END_HOUR-START_HOUR;i++) h+=`<div class="time-label">${START_HOUR+i}h</div>`;
+  h+=`</div>`;
+
+  DAYS.forEach((_,dayIdx)=>{
+    h+=`<div class="day-col" data-day="${dayIdx}" ondragover="event.preventDefault()" ondrop="handleDrop(event,${dayIdx})">`;
+    for(let i=0;i<END_HOUR-START_HOUR;i++) h+=`<div class="hour-row"><div class="half-hour-mark"></div></div>`;
+
+    // Sleep zone overlays
+    const ws=dayStartSlot(dayIdx), we=dayEndSlot(dayIdx);
+    if(ws>0){
+      const topH=ws*(HOUR_H/SLOTS_PER_HOUR);
+      h+=`<div class="sleep-zone" style="top:0;height:${topH}px" title="🌙 Sommeil"><span class="sleep-label">🌙</span></div>`;
+    }
+    if(we<TOTAL_SLOTS){
+      const botTop=we*(HOUR_H/SLOTS_PER_HOUR);
+      const botH=(TOTAL_SLOTS-we)*(HOUR_H/SLOTS_PER_HOUR);
+      h+=`<div class="sleep-zone" style="top:${botTop}px;height:${botH}px" title="🌙 Sommeil"><span class="sleep-label">🌙</span></div>`;
+    }
+
+    // Fixed events (including virtual trajet blocks)
+    allVisibleEvents().filter(e=>e.day===dayIdx).forEach(ev=>{
+      const ss=timeToSlot(ev.startTime),se=timeToSlot(ev.endTime);
+      const top=ss*(HOUR_H/SLOTS_PER_HOUR),height=(se-ss)*(HOUR_H/SLOTS_PER_HOUR);
+      const isT=isTrajetCat(ev.category);
+      const bg=isT?`repeating-linear-gradient(135deg,${ev.color},${ev.color} 4px,${ev.color}dd 4px,${ev.color}dd 8px)`:ev.color;
+      const gcalBadge = ev.source==="gcal" ? '<span class="gcal-badge">📅</span>' : '';
+      const clickId = ev.isVirtualTrajet ? ev.parentEventId : ev.id;
+      h+=`<div class="grid-event fixed ${isT?'trajet':''}" style="top:${top}px;height:${Math.max(height-1,14)}px;background:${bg};z-index:2" onclick="openEventModal('${clickId}')">
+        ${gcalBadge}<div class="ev-name">${isT?'🚗 ':''}${ev.name}</div>${height>24?`<div class="ev-time">${ev.startTime}–${ev.endTime}</div>`:''}
+      </div>`;
+    });
+
+    // Scheduled tasks (goals + punctual)
+    scheduledTasks.filter(t=>t.day===dayIdx).forEach(t=>{
+      const ss=timeToSlot(t.startTime),se=timeToSlot(t.endTime);
+      const top=ss*(HOUR_H/SLOTS_PER_HOUR),height=(se-ss)*(HOUR_H/SLOTS_PER_HOUR);
+      const isOverEvent = t.overlappable && allVisibleEvents().some(ev=>ev.day===dayIdx&&timeToSlot(ev.startTime)<se&&timeToSlot(ev.endTime)>ss);
+      const statusCls = t.status==='done'?'task-done':(t.status==='shifted'?'task-shifted':(t.status==='skipped'?'task-skipped':''));
+      const cls=`grid-event task ${t.overlappable?'overlappable':''} ${isOverEvent?'overlappable-placed':''} ${t.isPunctual?'punctual':''} ${statusCls}`;
+      const icon = t.isPunctual ? '📌 ' : (t.overlappable ? '↔ ' : '');
+      const clickAttr = ` onclick="openQuickEdit(event,'${t.id}')"`;
+      h+=`<div class="${cls}" draggable="${t.status?'false':'true'}" data-taskid="${t.id}" style="top:${top}px;height:${Math.max(height-1,14)}px;background:${t.overlappable?t.color+'cc':t.color};z-index:${t.overlappable?5:3}" ${t.status?'':'ondragstart="handleDragStart(event,\''+t.id+'\')"'}${clickAttr}>
+        <div class="ev-name">${icon}${t.name}</div>${height>24?`<div class="ev-time">${t.startTime}–${t.endTime}</div>`:''}
+      </div>`;
+    });
+
+    h+=`</div>`;
+  });
+  h+=`</div>`;
+  container.innerHTML=h;
+}
+
+// ─── Daily View ──────────────────────────────────────────────────────────────
+function renderDailyView(){
+  const container=document.getElementById("grid-container");
+  const daily=document.getElementById("daily-view");
+  container.style.display="none"; daily.style.display="block";
+  const dates=getWeekDates();
+
+  const items=[
+    ...allVisibleEvents().filter(e=>e.day===selectedDay).map(e=>({...e,type:"fixed"})),
+    ...scheduledTasks.filter(t=>t.day===selectedDay).map(t=>({...t,type:"task"})),
+  ].sort((a,b)=>timeToSlot(a.startTime)-timeToSlot(b.startTime));
+
+  let h=`<button class="btn-secondary" style="margin-bottom:16px" onclick="showWeekView()">← Retour à la semaine</button>`;
+  h+=`<h2 class="daily-title">${DAYS[selectedDay]} ${fmtDate(dates[selectedDay])} <span style="font-size:13px;font-weight:400;color:var(--text-muted)">🌅${wakeHours[selectedDay]}h → 🌙${sleepHours[selectedDay]}h</span></h2>`;
+
+  // Daily stats
+  const dayTasks = scheduledTasks.filter(t=>t.day===selectedDay && t.status!=='shifted');
+  const dayDone = dayTasks.filter(t=>t.status==='done').length;
+  const daySkipped = dayTasks.filter(t=>t.status==='skipped').length;
+  const dayTotal = dayTasks.length;
+  if(dayTotal>0){
+    const dayCompleted = dayDone + daySkipped;
+    const dayPct = Math.round(dayDone/dayTotal*100);
+    const barColor = dayPct===100?'#22c55e':dayPct>=50?'#f59e0b':'#e2e8f0';
+    h+=`<div class="stats-bar">
+      <div class="stat"><span class="stat-dot" style="background:#22c55e"></span> ${dayDone} fait(s)</div>
+      ${daySkipped?`<div class="stat"><span class="stat-dot" style="background:#f59e0b"></span> ${daySkipped} passé(s)</div>`:''}
+      <div class="stat"><span class="stat-dot" style="background:#e2e8f0"></span> ${dayTotal-dayCompleted} restant(s)</div>
+      <div style="flex:1;height:6px;background:#e2e8f0;border-radius:3px;position:relative;overflow:hidden;align-self:center">
+        <div style="height:100%;width:${dayPct}%;background:${barColor};border-radius:3px;transition:width .3s"></div>
+      </div>
+      <span style="font-weight:600">${dayPct}%</span>
+    </div>`;
+  }
+
+  if(!items.length) h+=`<p style="color:var(--text-muted);font-size:14px">Aucun événement ou tâche pour ce jour.</p>`;
+  items.forEach(item=>{
+    const catLabel=item.type==="fixed"?(EVENT_CATS.find(c=>c.value===item.category)?.label||item.category):(TASK_CATS.find(c=>c.value===item.category)?.label||item.category);
+    const statusMap = {done:'done-item',shifted:'shifted-item',skipped:'skipped-item'};
+    const itemCls = statusMap[item.status]||'';
+    const statusBadges = {
+      done:'<span class="badge" style="background:#dcfce7;color:#166534">✓ Fait</span>',
+      shifted:'<span class="badge" style="background:#dbeafe;color:#1e40af">→ Décalé</span>',
+      skipped:'<span class="badge" style="background:#fef3c7;color:#92400e">⏭ Passé</span>'
+    };
+    h+=`<div class="daily-item ${itemCls}"><div class="color-bar" style="background:${item.color}"></div><div class="content">
+      <div class="name">${item.name} ${item.overlappable?'<span class="badge" style="background:#ecfdf5;color:#166534">Superposable</span>':''}
+        ${statusBadges[item.status]||''}
+      </div>
+      <div class="meta">${item.startTime} – ${item.endTime} · ${catLabel}</div>
+      <div class="tags">${item.type==="fixed"?
+        `<span class="badge" style="background:var(--border-light);color:#64748b">Événement fixe</span>${item.blocking||isTrajetCat(item.category)?'<span class="badge" style="background:#fef2f2;color:#991b1b">Bloquant</span>':''}${item.source==='gcal'?'<span class="badge" style="background:#eff6ff;color:#1d4ed8">📅 Google</span>':''}`:
+        (item.isPunctual?`<span class="badge" style="background:#fef3c7;color:#92400e">📌 Ponctuelle</span>`:`<span class="badge" style="background:${item.color}20;color:${item.color}">Récurrent</span>`)}
+        ${item.type==="task"?`<button class="btn-tiny" style="margin-left:auto" onclick="openQuickEdit(event,'${item.id}')">✏️ Horaire</button>`:''}
+      </div>
+      ${item.type==="task"?`<div class="done-actions">${
+        item.status?
+          `<button class="done-btn-undo" onclick="undoTaskStatus('${item.id}')">↩ Annuler</button>`:
+          `<button class="done-btn-confirm" onclick="markTaskDone('${item.id}')">✓ Fait</button><button class="done-btn-shift" onclick="shiftTask('${item.id}')">→ Décaler</button><button class="done-btn-skip" onclick="skipTask('${item.id}')">⏭ Passer</button><button class="done-btn-remove" onclick="removeScheduledTask('${item.id}')">🗑</button>`
+      }</div>`:''}
+    </div></div>`;
+  });
+  daily.innerHTML=h;
+}
+
+// ─── Drag & Drop ─────────────────────────────────────────────────────────────
+function handleDragStart(e,taskId){ dragTaskId=taskId; e.dataTransfer.effectAllowed="move"; }
+
+function handleDrop(e,day){
+  e.preventDefault();
+  if(!dragTaskId) return;
+  const task=scheduledTasks.find(t=>t.id===dragTaskId);
+  if(!task) return;
+  const col=e.currentTarget;
+  const rect=col.getBoundingClientRect();
+  const y=e.clientY-rect.top;
+  const slot=Math.max(0,Math.min(TOTAL_SLOTS-1,Math.floor(y/(HOUR_H/SLOTS_PER_HOUR))));
+  const dur=timeToSlot(task.endTime)-timeToSlot(task.startTime);
+
+  // Validate drop
+  const tempTask={...task,day,startTime:slotToTime(slot),endTime:slotToTime(Math.min(slot+dur,TOTAL_SLOTS))};
+  if(!canDropAt(tempTask,day,slot)){
+    dragTaskId=null;
+    return; // Can't drop here
+  }
+
+  task.day=day;
+  task.startTime=slotToTime(slot);
+  task.endTime=slotToTime(Math.min(slot+dur,TOTAL_SLOTS));
+  task.manual=true;
+  dragTaskId=null;
+  save();render();
+}
+
+// ─── Quick Edit (click to change time/day) ───────────────────────────────────
+let quickEditTaskId = null;
+
+function openQuickEdit(e, taskId){
+  e.stopPropagation();
+  const task = scheduledTasks.find(t=>t.id===taskId);
+  if(!task) return;
+  quickEditTaskId = taskId;
+
+  const dur = timeToSlot(task.endTime) - timeToSlot(task.startTime);
+  const opts = makeTimeOptions();
+
+  const popup = document.getElementById("quick-edit");
+  const backdrop = document.getElementById("qe-backdrop");
+
+  let h = `<div class="qe-title">
+    <span>${task.isPunctual?'📌':'🎯'} ${task.name}</span>
+    <button class="modal-close" onclick="closeQuickEdit()" style="width:22px;height:22px;font-size:11px">✕</button>
+  </div>`;
+
+  h += `<div class="qe-row">
+    <span class="qe-label">Jour</span>
+    <select id="qe-day">`;
+  DAYS.forEach((d,i) => h += `<option value="${i}" ${task.day===i?'selected':''}>${d}</option>`);
+  h += `</select></div>`;
+
+  h += `<div class="qe-row">
+    <span class="qe-label">Début</span>
+    <select id="qe-start" onchange="updateQEEnd()">`;
+  opts.forEach(o => h += `<option ${task.startTime===o?'selected':''}>${o}</option>`);
+  h += `</select></div>`;
+
+  h += `<div class="qe-row">
+    <span class="qe-label">Fin</span>
+    <select id="qe-end">`;
+  opts.forEach(o => h += `<option ${task.endTime===o?'selected':''}>${o}</option>`);
+  h += `</select></div>`;
+
+  h += `<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Durée actuelle : ${dur*SLOT_MIN} min</div>`;
+
+  // Status bar (5 actions)
+  const st = task.status;
+  h += `<div class="qe-status-bar">`;
+  if(st){
+    // Show current status + undo
+    const labels = {done:'✓ Fait',shifted:'→ Décalé',skipped:'⏭ Passé'};
+    const cls = {done:'qe-btn-done',shifted:'qe-btn-shift',skipped:'qe-btn-skip'};
+    h += `<button class="${cls[st]} active" disabled>${labels[st]}</button>`;
+    h += `<button class="qe-btn-undo" onclick="undoTaskStatus('${task.id}')">↩ Annuler</button>`;
+  } else {
+    h += `<button class="qe-btn-done" onclick="markTaskDone('${task.id}')">✓ Fait</button>`;
+    h += `<button class="qe-btn-shift" onclick="shiftTask('${task.id}')">→ Décaler</button>`;
+    h += `<button class="qe-btn-skip" onclick="skipTask('${task.id}')">⏭ Passer</button>`;
+    h += `<button class="qe-btn-remove" onclick="removeScheduledTask('${task.id}')">🗑</button>`;
+  }
+  h += `</div>`;
+
+  h += `<div class="qe-actions">
+    <button class="btn-primary" style="font-size:12px;padding:7px" onclick="saveQuickEdit()">Valider</button>`;
+  if(task.isPunctual && task.punctualId){
+    h += `<button class="btn-secondary" style="font-size:12px;padding:7px" onclick="closeQuickEdit();openTaskModal('${task.punctualId}')">Détails</button>`;
+  } else if(task.goalId){
+    h += `<button class="btn-secondary" style="font-size:12px;padding:7px" onclick="closeQuickEdit();openGoalModal('${task.goalId}')">Détails</button>`;
+  }
+  h += `</div>`;
+
+  popup.innerHTML = h;
+
+  // Position near click
+  const px = Math.min(e.clientX, window.innerWidth - 300);
+  const py = Math.min(e.clientY, window.innerHeight - 320);
+  popup.style.left = px + 'px';
+  popup.style.top = py + 'px';
+  popup.style.display = 'block';
+  backdrop.style.display = 'block';
+}
+
+function updateQEEnd(){
+  const startSel = document.getElementById("qe-start");
+  const endSel = document.getElementById("qe-end");
+  if(!startSel || !endSel || !quickEditTaskId) return;
+  const task = scheduledTasks.find(t=>t.id===quickEditTaskId);
+  if(!task) return;
+  const origDur = timeToSlot(task.endTime) - timeToSlot(task.startTime);
+  const newStart = timeToSlot(startSel.value);
+  const newEndSlot = Math.min(newStart + origDur, TOTAL_SLOTS);
+  const newEndTime = slotToTime(newEndSlot);
+  // Select the matching option
+  for(let i=0; i<endSel.options.length; i++){
+    if(endSel.options[i].value === newEndTime){ endSel.selectedIndex = i; break; }
+  }
+}
+
+function saveQuickEdit(){
+  if(!quickEditTaskId) return;
+  const task = scheduledTasks.find(t=>t.id===quickEditTaskId);
+  if(!task) return;
+
+  const newDay = +document.getElementById("qe-day").value;
+  const newStart = document.getElementById("qe-start").value;
+  const newEnd = document.getElementById("qe-end").value;
+
+  if(timeToSlot(newEnd) <= timeToSlot(newStart)) return; // invalid
+
+  // Validate
+  const dur = timeToSlot(newEnd) - timeToSlot(newStart);
+  const tempTask = {...task, day:newDay, startTime:newStart, endTime:newEnd};
+  if(!canDropAt(tempTask, newDay, timeToSlot(newStart))){
+    // Show inline error
+    const popup = document.getElementById("quick-edit");
+    let err = popup.querySelector('.qe-error');
+    if(!err){ err = document.createElement('div'); err.className='qe-error'; err.style.cssText='font-size:11px;color:#dc2626;margin-top:6px;padding:6px 8px;background:#fef2f2;border-radius:5px'; popup.appendChild(err); }
+    err.textContent = 'Créneau bloqué par un événement. Choisissez un autre horaire.';
+    return;
+  }
+
+  task.day = newDay;
+  task.startTime = newStart;
+  task.endTime = newEnd;
+  task.manual = true;
+  closeQuickEdit();
+  save(); render();
+}
+
+function closeQuickEdit(){
+  document.getElementById("quick-edit").style.display = 'none';
+  document.getElementById("qe-backdrop").style.display = 'none';
+  quickEditTaskId = null;
+}
+
+// ─── Task Actions (5 actions) ────────────────────────────────────────────────
+
+// ✓ Fait — confirms completion
+function markTaskDone(taskId){
+  const task = scheduledTasks.find(t=>t.id===taskId);
+  if(!task) return;
+  task.status = 'done';
+  task.manual = true;
+  if(task.isPunctual && task.punctualId){
+    const pt = punctualTasks.find(t=>t.id===task.punctualId);
+    if(pt) pt.done = true;
+  }
+  save(); closeQuickEdit(); render();
+}
+
+// → Décaler — moves session to another slot (still counts as pending)
+function shiftTask(taskId){
+  const task = scheduledTasks.find(t=>t.id===taskId);
+  if(!task) return;
+
+  task.status = 'shifted';
+  task.manual = true;
+
+  const dur = timeToSlot(task.endTime) - timeToSlot(task.startTime);
+  let placed = false;
+
+  // Try same time on next days
+  for(let offset = 1; offset <= 7 && !placed; offset++){
+    const newDay = (task.day + offset) % 7;
+    const startSlot = timeToSlot(task.startTime);
+    const tempTask = {...task, day: newDay};
+
+    if(canDropAt(tempTask, newDay, startSlot)){
+      let fits = true;
+      for(const existing of scheduledTasks){
+        if(existing.id === taskId) continue;
+        if(existing.day !== newDay) continue;
+        if(existing.status === 'shifted' || existing.status === 'skipped') continue;
+        const es = timeToSlot(existing.startTime), ee = timeToSlot(existing.endTime);
+        if(startSlot < ee && startSlot + dur > es){ fits = false; break; }
+      }
+      if(fits){
+        scheduledTasks.push({
+          ...task,
+          id: uid(),
+          day: newDay,
+          status: undefined,
+          manual: true,
+          shiftedFrom: task.id,
+        });
+        placed = true;
+      }
+    }
+  }
+
+  // If same time didn't work, try any free slot
+  if(!placed){
+    for(let offset = 1; offset <= 7 && !placed; offset++){
+      const newDay = (task.day + offset) % 7;
+      for(let s = 0; s <= TOTAL_SLOTS - dur; s++){
+        let fits = true;
+        for(const ev of allVisibleEvents()){
+          if(ev.day !== newDay) continue;
+          const es = clampSlot(timeToSlot(ev.startTime)), ee = clampSlot(timeToSlot(ev.endTime));
+          if(s < ee && s + dur > es){ fits = false; break; }
+        }
+        if(!fits) continue;
+        for(const existing of scheduledTasks){
+          if(existing.id === taskId || existing.status === 'shifted' || existing.status === 'skipped') continue;
+          if(existing.day !== newDay) continue;
+          const es = timeToSlot(existing.startTime), ee = timeToSlot(existing.endTime);
+          if(s < ee && s + dur > es){ fits = false; break; }
+        }
+        if(fits){
+          scheduledTasks.push({
+            ...task,
+            id: uid(),
+            day: newDay,
+            startTime: slotToTime(s),
+            endTime: slotToTime(s + dur),
+            status: undefined,
+            manual: true,
+            shiftedFrom: task.id,
+          });
+          placed = true; break;
+        }
+      }
+    }
+  }
+
+  save(); closeQuickEdit(); render();
+  if(!placed) alert("Impossible de trouver un créneau libre. Déplacez manuellement via le sélecteur jour/heure.");
+}
+
+// ⏭ Passer — skips session (counted as missed in stats)
+function skipTask(taskId){
+  const task = scheduledTasks.find(t=>t.id===taskId);
+  if(!task) return;
+  task.status = 'skipped';
+  task.manual = true;
+  save(); closeQuickEdit(); render();
+}
+
+// 🗑 Supprimer — removes from grid entirely (not counted)
+function removeScheduledTask(taskId){
+  const task = scheduledTasks.find(t=>t.id===taskId);
+  if(!task) return;
+  scheduledTasks = scheduledTasks.filter(t => t.id !== taskId);
+  // Also remove any shifted copies that came from this task
+  scheduledTasks = scheduledTasks.filter(t => t.shiftedFrom !== taskId);
+  save(); closeQuickEdit(); render();
+}
+
+// ↩ Annuler — reverts to pending
+function undoTaskStatus(taskId){
+  const task = scheduledTasks.find(t=>t.id===taskId);
+  if(!task) return;
+  const wasShifted = task.status === 'shifted';
+  task.status = undefined;
+
+  if(wasShifted){
+    scheduledTasks = scheduledTasks.filter(t => t.shiftedFrom !== taskId);
+  }
+
+  if(task.isPunctual && task.punctualId){
+    const pt = punctualTasks.find(t=>t.id===task.punctualId);
+    if(pt) pt.done = false;
+  }
+
+  save(); closeQuickEdit(); render();
+}
+
+function getWeekStats(){
+  const active = scheduledTasks.filter(t => !t.status || t.status === 'done' || t.status === 'skipped');
+  const total = active.length;
+  const done = scheduledTasks.filter(t => t.status === 'done').length;
+  const skipped = scheduledTasks.filter(t => t.status === 'skipped').length;
+  const shifted = scheduledTasks.filter(t => t.status === 'shifted').length;
+  const pending = total - done - skipped;
+  return { total, done, skipped, shifted, pending };
+}
+
+// ─── Nav ─────────────────────────────────────────────────────────────────────
+function changeWeek(d){ if(d===0) weekOffset=0; else weekOffset+=d; render(); }
+function openDay(d){ selectedDay=d; currentView="day"; render(); }
+function showWeekView(){ currentView="week"; render(); }
+function regenerate(){ autoSchedule(); render(); }
+function clearAuto(){ scheduledTasks=scheduledTasks.filter(t=>t.manual); unscheduled=[]; save(); render(); }
+
+// ─── Goal CRUD ───────────────────────────────────────────────────────────────
+function openGoalModal(id){
+  closeSidebarIfMobile();
+  editingGoalId=id||null;
+  const g=id?goals.find(x=>x.id===id):null;
+  document.getElementById("goal-modal-title").textContent=g?"Modifier l'objectif":"Nouvel objectif";
+
+  const cat=g?g.category:"sport";
+  const tc=TASK_CATS.find(c=>c.value===cat);
+  const overDefault=g?g.overlappable:(tc?.overlap||false);
+  const defaultColor=tc?.color||COLORS[0];
+  const f=g||{name:"",frequency:2,frequencyType:"weekly",duration:60,priority:"medium",category:"sport",preferredTime:"flexible",color:defaultColor,overlappable:overDefault};
+
+  let h=`<div class="field"><label class="field-label">Nom de l'objectif</label><input id="g-name" value="${f.name}" placeholder="Ex: Entraînement savate"></div>`;
+  h+=`<div class="field"><label class="field-label">Fréquence</label>
+    <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center">
+      <input id="g-freq" type="number" min="1" max="14" value="${f.frequency}" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd;text-align:center" oninput="updateFreqHint()">
+      <span style="font-size:13px;color:var(--text-secondary)">fois par</span>
+      <div style="display:flex;gap:4px">
+        <button class="chip ${f.frequencyType==='daily'?'active':''}" data-ftype="daily" onclick="selectFreqType(this)">Jour</button>
+        <button class="chip ${f.frequencyType==='weekly'?'active':''}" data-ftype="weekly" onclick="selectFreqType(this)">Semaine</button>
+      </div>
+    </div>
+    <div id="g-freq-hint" style="font-size:11px;color:var(--text-muted);margin-top:4px">${f.frequencyType==='daily'?`= ${f.frequency} séance(s) chaque jour, ${f.frequency*7}/semaine`:`= ${f.frequency} séance(s) réparties dans la semaine`}</div>
+  </div>`;
+  h+=`<div class="field"><label class="field-label">Durée par séance (minutes)</label><input id="g-dur" type="number" min="5" step="5" value="${f.duration}" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd"></div>`;
+
+  h+=`<div class="field"><label class="field-label">Priorité</label><div class="chip-group">`;
+  PRIORITIES.forEach(p=>h+=`<button class="chip ${f.priority===p.v?'active':''}" data-pri="${p.v}" onclick="selectPri(this)">${p.i} ${p.l}</button>`);
+  h+=`</div></div>`;
+
+  h+=`<div class="field"><label class="field-label">Catégorie de tâche</label><select id="g-cat" onchange="onGoalCatChange()">`;
+  TASK_CATS.forEach(c=>h+=`<option value="${c.value}" ${f.category===c.value?'selected':''}>${c.label}</option>`);
+  h+=`</select></div>`;
+
+  h+=`<div class="field"><label class="field-label">Créneau préféré</label><select id="g-time">`;
+  TIME_PREFS.forEach(t=>h+=`<option value="${t.v}" ${f.preferredTime===t.v?'selected':''}>${t.l}</option>`);
+  h+=`</select></div>`;
+
+  h+=`<div class="field"><div class="hint">Une tâche superposable peut être placée manuellement (drag) par-dessus un événement non-trajet. Les trajets bloquent TOUJOURS. L'auto-planification ne place jamais sur un événement.</div>`;
+  h+=`<div class="toggle-wrap ${f.overlappable?'on':''}" id="g-overlap-wrap" onclick="toggleOverlap()">
+    <div class="toggle-track"><div class="toggle-thumb"></div></div>
+    <span class="toggle-label" id="g-overlap-label">${f.overlappable?'Superposable — placement manuel sur événements':'Non superposable — nécessite un créneau libre'}</span>
+  </div><input type="hidden" id="g-overlap" value="${f.overlappable?'1':'0'}"></div>`;
+
+  h+=`<div class="field"><label class="field-label">Couleur</label><div class="color-picker" id="g-colors">`;
+  COLORS.forEach(c=>h+=`<div class="color-swatch ${f.color===c?'active':''}" style="background:${c}" data-color="${c}" onclick="selectColor(this,'g-colors')"></div>`);
+  h+=`</div></div>`;
+
+  h+=`<div class="modal-footer">${g?`<button class="btn-secondary" style="width:100%;color:#991b1b;border-color:#fecaca;margin-bottom:8px" onclick="if(confirm('Supprimer cet objectif ?')){deleteGoal('${g.id}');closeGoalModal();}">🗑 Supprimer l'objectif</button>`:''}<button class="btn-primary" style="width:100%" onclick="saveGoal()">${g?'Modifier':'Ajouter l\'objectif'}</button></div>`;
+  document.getElementById("goal-modal-body").innerHTML=h;
+  document.getElementById("goal-modal").classList.add("open"); document.body.classList.add("modal-open");
+}
+
+function selectPri(el){ el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); el.classList.add('active'); }
+function selectColor(el,containerId){ document.getElementById(containerId).querySelectorAll('.color-swatch').forEach(c=>c.classList.remove('active')); el.classList.add('active'); }
+function selectFreqType(el){
+  el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  updateFreqHint();
+}
+function updateFreqHint(){
+  const hint=document.getElementById("g-freq-hint");
+  const freq=+document.getElementById("g-freq").value||1;
+  const ftypeBtn=document.querySelector("#goal-modal-body [data-ftype].active");
+  const ftype=ftypeBtn?.dataset.ftype||"weekly";
+  if(hint){
+    hint.textContent=ftype==='daily'?`= ${freq} séance(s) chaque jour, ${freq*7} par semaine`:`= ${freq} séance(s) réparties dans la semaine`;
+  }
+}
+function toggleOverlap(){
+  const wrap=document.getElementById("g-overlap-wrap");
+  const inp=document.getElementById("g-overlap");
+  const label=document.getElementById("g-overlap-label");
+  const on=inp.value==="0";
+  inp.value=on?"1":"0";
+  wrap.classList.toggle("on",on);
+  label.textContent=on?'Superposable — placement manuel sur événements':'Non superposable — nécessite un créneau libre';
+}
+function onGoalCatChange(){
+  const cat=TASK_CATS.find(c=>c.value===document.getElementById("g-cat").value);
+  if(!cat) return;
+  // Auto-update overlap
+  if(!editingGoalId){
+    document.getElementById("g-overlap").value=cat.overlap?"1":"0";
+    const wrap=document.getElementById("g-overlap-wrap");
+    const label=document.getElementById("g-overlap-label");
+    wrap.classList.toggle("on",cat.overlap);
+    label.textContent=cat.overlap?'Superposable — placement manuel sur événements':'Non superposable — nécessite un créneau libre';
+  }
+  // Auto-update color
+  if(cat.color){
+    document.getElementById("g-colors").querySelectorAll('.color-swatch').forEach(s=>s.classList.toggle('active',s.dataset.color===cat.color));
+  }
+}
+function onTaskCatChange(){
+  const cat=TASK_CATS.find(c=>c.value===document.getElementById("t-cat").value);
+  if(cat?.color){
+    document.getElementById("t-colors").querySelectorAll('.color-swatch').forEach(s=>s.classList.toggle('active',s.dataset.color===cat.color));
+  }
+}
+
+function saveGoal(){
+  const name=document.getElementById("g-name").value.trim();
+  if(!name) return;
+  const priBtn=document.querySelector("#goal-modal-body .chip.active[data-pri]");
+  const ftypeBtn=document.querySelector("#goal-modal-body [data-ftype].active");
+  const colorBtn=document.querySelector("#g-colors .color-swatch.active");
+  const data={
+    id:editingGoalId||uid(), name,
+    frequency:+document.getElementById("g-freq").value,
+    frequencyType:ftypeBtn?.dataset.ftype||"weekly",
+    duration:+document.getElementById("g-dur").value,
+    priority:priBtn?.dataset.pri||"medium",
+    category:document.getElementById("g-cat").value,
+    preferredTime:document.getElementById("g-time").value,
+    color:colorBtn?.dataset.color||(TASK_CATS.find(c=>c.value===document.getElementById("g-cat").value)?.color||COLORS[0]),
+    overlappable:document.getElementById("g-overlap").value==="1",
+  };
+  if(editingGoalId){ const idx=goals.findIndex(g=>g.id===editingGoalId); if(idx>=0) goals[idx]=data; }
+  else goals.push(data);
+  closeGoalModal();autoSchedule();render();
+}
+function deleteGoal(id){ goals=goals.filter(g=>g.id!==id); autoSchedule(); render(); }
+function closeGoalModal(){ document.getElementById("goal-modal").classList.remove("open"); document.body.classList.remove("modal-open"); editingGoalId=null; }
+
+function closeSidebarIfMobile(){
+  if(isMobile()){
+    const sb = document.getElementById('sidebar');
+    if(sb.classList.contains('open')){ sb.classList.remove('open'); document.body.classList.remove('sidebar-open'); }
+  }
+}
+
+// ─── Punctual Task CRUD ──────────────────────────────────────────────────────
+function openTaskModal(id){
+  closeSidebarIfMobile();
+  editingTaskId=id||null;
+  const t=id?punctualTasks.find(x=>x.id===id):null;
+  document.getElementById("task-modal-title").textContent=t?"Modifier la tâche":"Nouvelle tâche ponctuelle";
+
+  const defTaskCat=TASK_CATS.find(c=>c.value===(f.category||"admin"));
+  const f=t||{name:"",duration:30,priority:"medium",category:"admin",preferredTime:"flexible",color:defTaskCat?.color||COLORS[3],deadline:"",preferredDate:"",done:false};
+
+  let h=`<div class="field"><label class="field-label">Nom de la tâche</label><input id="t-name" value="${f.name}" placeholder="Ex: Préparer dossier CSE"></div>`;
+
+  h+=`<div class="field"><label class="field-label">Durée (minutes)</label><input id="t-dur" type="number" min="5" step="5" value="${f.duration}" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd"></div>`;
+
+  h+=`<div class="field"><label class="field-label">Priorité</label><div class="chip-group">`;
+  PRIORITIES.forEach(p=>h+=`<button class="chip ${f.priority===p.v?'active':''}" data-pri="${p.v}" onclick="selectPri(this)">${p.i} ${p.l}</button>`);
+  h+=`</div></div>`;
+
+  h+=`<div class="field"><label class="field-label">Catégorie</label><select id="t-cat" onchange="onTaskCatChange()">`;
+  TASK_CATS.forEach(c=>h+=`<option value="${c.value}" ${f.category===c.value?'selected':''}>${c.label}</option>`);
+  h+=`</select></div>`;
+
+  h+=`<div class="field"><label class="field-label">Créneau préféré</label><select id="t-time">`;
+  TIME_PREFS.forEach(tp=>h+=`<option value="${tp.v}" ${f.preferredTime===tp.v?'selected':''}>${tp.l}</option>`);
+  h+=`</select></div>`;
+
+  h+=`<div class="field-row">
+    <div class="field"><label class="field-label">📌 Date souhaitée <span style="font-weight:400;color:var(--text-muted)">(optionnel)</span></label>
+      <input id="t-prefdate" type="date" value="${f.preferredDate||''}" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd">
+    </div>
+    <div class="field"><label class="field-label">⏰ Date limite <span style="font-weight:400;color:var(--text-muted)">(optionnel)</span></label>
+      <input id="t-deadline" type="date" value="${f.deadline||''}" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd">
+    </div>
+  </div>`;
+
+  h+=`<div class="field"><label class="field-label">Couleur</label><div class="color-picker" id="t-colors">`;
+  COLORS.forEach(c=>h+=`<div class="color-swatch ${f.color===c?'active':''}" style="background:${c}" data-color="${c}" onclick="selectColor(this,'t-colors')"></div>`);
+  h+=`</div></div>`;
+
+  h+=`<div class="modal-footer">${t?`<button class="btn-secondary" style="width:100%;color:#991b1b;border-color:#fecaca;margin-bottom:8px" onclick="if(confirm('Supprimer cette tâche ?')){deleteTask('${t.id}');closeTaskModal();}">🗑 Supprimer la tâche</button>`:''}<button class="btn-primary" style="width:100%" onclick="saveTask()">${t?'Modifier':'Ajouter la tâche'}</button></div>`;
+  document.getElementById("task-modal-body").innerHTML=h;
+  document.getElementById("task-modal").classList.add("open"); document.body.classList.add("modal-open");
+}
+
+function saveTask(){
+  const name=document.getElementById("t-name").value.trim();
+  if(!name) return;
+  const priBtn=document.querySelector("#task-modal-body .chip.active[data-pri]");
+  const colorBtn=document.querySelector("#t-colors .color-swatch.active");
+  const data={
+    id:editingTaskId||uid(), name,
+    duration:+document.getElementById("t-dur").value,
+    priority:priBtn?.dataset.pri||"medium",
+    category:document.getElementById("t-cat").value,
+    preferredTime:document.getElementById("t-time").value,
+    preferredDate:document.getElementById("t-prefdate").value||"",
+    deadline:document.getElementById("t-deadline").value||"",
+    color:colorBtn?.dataset.color||(TASK_CATS.find(c=>c.value===document.getElementById("t-cat").value)?.color||COLORS[3]),
+    done: editingTaskId ? (punctualTasks.find(t=>t.id===editingTaskId)?.done||false) : false,
+  };
+  if(editingTaskId){ const idx=punctualTasks.findIndex(t=>t.id===editingTaskId); if(idx>=0) punctualTasks[idx]=data; }
+  else punctualTasks.push(data);
+  closeTaskModal();autoSchedule();render();
+}
+
+function deleteTask(id){ punctualTasks=punctualTasks.filter(t=>t.id!==id); autoSchedule(); render(); }
+function toggleTaskDone(id){
+  const t=punctualTasks.find(x=>x.id===id);
+  if(t){ t.done=!t.done; save(); autoSchedule(); render(); }
+}
+function clearDoneTasks(){ punctualTasks=punctualTasks.filter(t=>!t.done); save(); autoSchedule(); render(); }
+function closeTaskModal(){ document.getElementById("task-modal").classList.remove("open"); document.body.classList.remove("modal-open"); editingTaskId=null; }
+
+// ─── Event CRUD ──────────────────────────────────────────────────────────────
+function openEventModal(id){
+  closeSidebarIfMobile();
+  editingEventId=id||null;
+  const ev=id?fixedEvents.find(x=>x.id===id):null;
+  document.getElementById("event-modal-title").textContent=ev?"Modifier l'événement":"Nouvel événement";
+
+  const defCat=EVENT_CATS.find(c=>c.value==="travail");
+  const f=ev||{name:"",day:0,startTime:"9h00",endTime:"17h00",category:"travail",color:defCat.color,isRecurring:true,blocking:false,trajetBefore:0,trajetAfter:0};
+
+  let h=`<div class="field"><label class="field-label">Catégorie d'événement</label><div class="cat-grid">`;
+  EVENT_CATS.forEach(c=>{
+    h+=`<button class="cat-btn ${f.category===c.value?'active':''}" data-cat="${c.value}" style="${f.category===c.value?`border-color:${c.color};border-width:2px;background:${c.color}12`:''}" onclick="selectEvCat(this,'${c.value}')">
+      ${c.label}
+    </button>`;
+  });
+  h+=`</div></div>`;
+
+  h+=`<div class="field"><label class="field-label">Nom</label><input id="e-name" value="${f.name}" placeholder="${f.category==='trajet'?'Ex: Trajet Nanteuil → Adapei':'Ex: Travail Adapei'}"></div>`;
+  h+=`<div class="field"><label class="field-label">Jour</label><select id="e-day">`;
+  DAYS.forEach((d,i)=>h+=`<option value="${i}" ${f.day===i?'selected':''}>${d}</option>`);
+  h+=`</select></div>`;
+
+  const opts=makeTimeOptions();
+  h+=`<div class="field-row"><div class="field"><label class="field-label">Début</label><select id="e-start">`;
+  opts.forEach(o=>h+=`<option ${f.startTime===o?'selected':''}>${o}</option>`);
+  h+=`</select></div><div class="field"><label class="field-label">Fin</label><select id="e-end">`;
+  opts.forEach(o=>h+=`<option ${f.endTime===o?'selected':''}>${o}</option>`);
+  h+=`</select></div></div>`;
+
+  // Trajet fields (hidden for trajet category itself)
+  const showTrajet = f.category !== 'trajet';
+  h+=`<div class="field" id="ev-trajet-section" style="display:${showTrajet?'block':'none'}">
+    <label class="field-label">🚗 Temps de trajet</label>
+    <div class="field-row" style="gap:12px">
+      <div style="flex:1"><label style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Aller (avant)</label>
+        <select id="e-trajet-before" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd">
+          <option value="0" ${(f.trajetBefore||0)===0?'selected':''}>Aucun</option>
+          <option value="5" ${f.trajetBefore===5?'selected':''}>5 min</option>
+          <option value="10" ${f.trajetBefore===10?'selected':''}>10 min</option>
+          <option value="15" ${f.trajetBefore===15?'selected':''}>15 min</option>
+          <option value="20" ${f.trajetBefore===20?'selected':''}>20 min</option>
+          <option value="30" ${f.trajetBefore===30?'selected':''}>30 min</option>
+          <option value="45" ${f.trajetBefore===45?'selected':''}>45 min</option>
+          <option value="60" ${f.trajetBefore===60?'selected':''}>1h</option>
+          <option value="90" ${f.trajetBefore===90?'selected':''}>1h30</option>
+        </select>
+      </div>
+      <div style="flex:1"><label style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Retour (après)</label>
+        <select id="e-trajet-after" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:14px;background:#fafbfd">
+          <option value="0" ${(f.trajetAfter||0)===0?'selected':''}>Aucun</option>
+          <option value="5" ${f.trajetAfter===5?'selected':''}>5 min</option>
+          <option value="10" ${f.trajetAfter===10?'selected':''}>10 min</option>
+          <option value="15" ${f.trajetAfter===15?'selected':''}>15 min</option>
+          <option value="20" ${f.trajetAfter===20?'selected':''}>20 min</option>
+          <option value="30" ${f.trajetAfter===30?'selected':''}>30 min</option>
+          <option value="45" ${f.trajetAfter===45?'selected':''}>45 min</option>
+          <option value="60" ${f.trajetAfter===60?'selected':''}>1h</option>
+          <option value="90" ${f.trajetAfter===90?'selected':''}>1h30</option>
+        </select>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Les trajets sont automatiquement bloquants</div>
+  </div>`;
+
+  h+=`<div class="field"><label class="field-label">Couleur</label><div class="color-picker" id="e-colors">`;
+  COLORS.forEach(c=>h+=`<div class="color-swatch ${f.color===c?'active':''}" style="background:${c}" data-color="${c}" onclick="selectColor(this,'e-colors')"></div>`);
+  h+=`</div></div>`;
+
+  const isTrajet = f.category==='trajet';
+  h+=`<div class="field">
+    <div class="toggle-wrap ${f.blocking||isTrajet?'on':''}" onclick="${isTrajet?'':'toggleEvBlocking(this)'}" id="ev-blocking-toggle" style="${isTrajet?'opacity:0.6;cursor:default':''}">
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      <div><span class="toggle-label">🔒 Bloquant</span>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${isTrajet?'Les trajets bloquent toujours les tâches':'Empêche la planification de tâches sur ce créneau'}</div>
+      </div>
+    </div>
+  </div>`;
+
+  h+=`<div class="field">
+    <div class="toggle-wrap ${f.isRecurring?'on':''}" onclick="toggleEvRecurring(this)" id="ev-recurring-toggle">
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      <div><span class="toggle-label">🔁 Récurrent chaque semaine</span>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px" id="ev-recurring-hint">${f.isRecurring?'Cet événement apparaît toutes les semaines':'Cet événement apparaît uniquement cette semaine'}</div>
+      </div>
+    </div>
+  </div>`;
+
+  h+=`<div class="modal-footer">${ev?`<button class="btn-secondary" style="width:100%;color:#991b1b;border-color:#fecaca;margin-bottom:8px" onclick="if(confirm('Supprimer cet événement ?')){deleteEvent('${ev.id}');closeEventModal();}">🗑 Supprimer l'événement</button>`:''}<button class="btn-primary" style="width:100%" onclick="saveEvent()">${ev?'Modifier':'Ajouter l\'événement'}</button></div>`;
+  document.getElementById("event-modal-body").innerHTML=h;
+  document.getElementById("event-modal").classList.add("open"); document.body.classList.add("modal-open");
+}
+
+function toggleEvBlocking(el){
+  el.classList.toggle('on');
+}
+
+function toggleEvRecurring(el){
+  el.classList.toggle('on');
+  const hint = document.getElementById('ev-recurring-hint');
+  if(hint) hint.textContent = el.classList.contains('on') ? 'Cet événement apparaît toutes les semaines' : 'Cet événement apparaît uniquement cette semaine';
+}
+
+function selectEvCat(el,catVal){
+  el.parentElement.querySelectorAll('.cat-btn').forEach(b=>{b.classList.remove('active');b.style.borderColor='';b.style.borderWidth='';b.style.background='';});
+  const cat=EVENT_CATS.find(c=>c.value===catVal);
+  el.classList.add('active');
+  el.style.borderColor=cat.color;el.style.borderWidth='2px';el.style.background=cat.color+'12';
+  // Update blocking toggle for trajet
+  const toggle = document.getElementById('ev-blocking-toggle');
+  if(toggle){
+    const isTrajet = catVal === 'trajet';
+    if(isTrajet){
+      toggle.classList.add('on');
+      toggle.setAttribute('onclick','');
+      toggle.style.opacity='0.6';
+      toggle.style.cursor='default';
+      toggle.querySelector('div > div:last-child').innerHTML='<span class="toggle-label">🔒 Bloquant</span><div style="font-size:11px;color:var(--text-muted);margin-top:2px">Les trajets bloquent toujours les tâches</div>';
+    } else {
+      toggle.setAttribute('onclick','toggleEvBlocking(this)');
+      toggle.style.opacity='1';
+      toggle.style.cursor='pointer';
+      toggle.querySelector('div > div:last-child').innerHTML='<span class="toggle-label">🔒 Bloquant</span><div style="font-size:11px;color:var(--text-muted);margin-top:2px">Empêche la planification de tâches sur ce créneau</div>';
+    }
+  }
+  // Show/hide trajet section
+  const trajetSection = document.getElementById('ev-trajet-section');
+  if(trajetSection) trajetSection.style.display = catVal==='trajet' ? 'none' : 'block';
+  // Auto-update color if creating new
+  if(!editingEventId){
+    document.getElementById("e-colors").querySelectorAll('.color-swatch').forEach(s=>s.classList.toggle('active',s.dataset.color===cat.color));
+  }
+}
+
+function saveEvent(){
+  const name=document.getElementById("e-name").value.trim();
+  if(!name) return;
+  const catBtn=document.querySelector("#event-modal-body .cat-btn.active");
+  const colorBtn=document.querySelector("#e-colors .color-swatch.active");
+  const blockingToggle=document.getElementById("ev-blocking-toggle");
+  const category=catBtn?.dataset.cat||"travail";
+  const recurringToggle=document.getElementById("ev-recurring-toggle");
+  const isRecurring=recurringToggle?.classList.contains('on')||false;
+  const existing=editingEventId?fixedEvents.find(e=>e.id===editingEventId):null;
+  const data={
+    id:editingEventId||uid(), name,
+    day:+document.getElementById("e-day").value,
+    startTime:document.getElementById("e-start").value,
+    endTime:document.getElementById("e-end").value,
+    category,
+    color:colorBtn?.dataset.color||COLORS[0],
+    isRecurring,
+    blocking: category==='trajet' ? true : (blockingToggle?.classList.contains('on')||false),
+    trajetBefore: category==='trajet' ? 0 : (+document.getElementById("e-trajet-before").value||0),
+    trajetAfter: category==='trajet' ? 0 : (+document.getElementById("e-trajet-after").value||0),
+    eventWeekOffset: isRecurring ? undefined : (existing?.eventWeekOffset ?? weekOffset),
+  };
+  if(editingEventId){ const idx=fixedEvents.findIndex(e=>e.id===editingEventId); if(idx>=0) fixedEvents[idx]=data; }
+  else fixedEvents.push(data);
+  closeEventModal();autoSchedule();render();
+}
+function deleteEvent(id){ fixedEvents=fixedEvents.filter(e=>e.id!==id); autoSchedule(); render(); }
+function closeEventModal(){ document.getElementById("event-modal").classList.remove("open"); document.body.classList.remove("modal-open"); editingEventId=null; }
+
+// Close modals on overlay click
+document.getElementById("goal-modal").addEventListener("click",e=>{if(e.target===e.currentTarget)closeGoalModal();});
+document.getElementById("event-modal").addEventListener("click",e=>{if(e.target===e.currentTarget)closeEventModal();});
+document.getElementById("task-modal").addEventListener("click",e=>{if(e.target===e.currentTarget)closeTaskModal();});
+
+// ─── Google Calendar Sync ────────────────────────────────────────────────────
+let gcalUrl = localStorage.getItem("ts-gcal-url")||"";
+let gcalCategory = localStorage.getItem("ts-gcal-category")||"engagement";
+let gcalColor = localStorage.getItem("ts-gcal-color")||"#0ea5e9";
+let syncStatus = "idle"; // idle, loading, success, error
+let syncMessage = "";
+let lastSyncTime = localStorage.getItem("ts-gcal-lastsync")||"";
+let gcalEvents = JSON.parse(localStorage.getItem("ts-gcal-events")||"[]");
+
+const CORS_PROXIES = [
+  { name:"allorigins", fn: url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
+  { name:"corsproxy.io", fn: url => `https://corsproxy.io/?${encodeURIComponent(url)}` },
+  { name:"cors-anywhere-heroku", fn: url => `https://cors-anywhere.herokuapp.com/${url}` },
+  { name:"thingproxy", fn: url => `https://thingproxy.freeboard.io/fetch/${url}` },
+];
+
+// Manual ICS upload fallback
+function handleICSUpload(inputEl){
+  const file = inputEl.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const icsText = e.target.result;
+    if(!icsText.includes("BEGIN:VCALENDAR")){
+      syncStatus="error"; syncMessage="Le fichier ne semble pas être un calendrier ICS valide."; renderSyncStatus(); return;
+    }
+    processICSData(icsText);
+  };
+  reader.readAsText(file);
+}
+
+// Paste ICS URL content directly
+function handleICSPaste(){
+  const textarea = document.getElementById("gcal-ics-paste");
+  if(!textarea) return;
+  const icsText = textarea.value.trim();
+  if(!icsText){ syncStatus="error"; syncMessage="Collez le contenu ICS ci-dessus."; renderSyncStatus(); return; }
+  if(!icsText.includes("BEGIN:VCALENDAR")){
+    syncStatus="error"; syncMessage="Le contenu ne semble pas être un calendrier ICS valide."; renderSyncStatus(); return;
+  }
+  processICSData(icsText);
+}
+
+// ICS Parser
+function parseICS(icsText){
+  const events=[];
+  const blocks=icsText.split("BEGIN:VEVENT");
+  for(let i=1;i<blocks.length;i++){
+    const block=blocks[i].split("END:VEVENT")[0];
+    const get=(key)=>{
+      // Handle multi-line values (lines starting with space/tab are continuations)
+      const regex=new RegExp(`^${key}[^:]*:(.*)`, 'm');
+      const match=block.match(regex);
+      if(!match) return "";
+      let val = match[1].trim();
+      // Check for continuation lines
+      const lines = block.split('\n');
+      let found = false;
+      for(let j=0;j<lines.length;j++){
+        if(lines[j].match(new RegExp(`^${key}[^:]*:`))){
+          found = true;
+          continue;
+        }
+        if(found && (lines[j].startsWith(' ')||lines[j].startsWith('\t'))){
+          val += lines[j].trim();
+        } else if(found){
+          break;
+        }
+      }
+      return val;
+    };
+
+    const summary = get("SUMMARY");
+    const dtstart = get("DTSTART");
+    const dtend = get("DTEND");
+    const location = get("LOCATION");
+
+    if(!summary || !dtstart) continue;
+
+    // Parse dates (handle both DATE and DATETIME formats)
+    const parseICSDate = (s) => {
+      if(!s) return null;
+      // Remove TZID prefix if present
+      s = s.replace(/^TZID=[^:]+:/, '');
+      // Format: YYYYMMDDTHHMMSS or YYYYMMDDTHHMMSSZ or YYYYMMDD
+      const clean = s.replace(/[Z\r]/g, '');
+      if(clean.length === 8){
+        // All-day event
+        return { date: new Date(+clean.slice(0,4), +clean.slice(4,6)-1, +clean.slice(6,8)), allDay: true };
+      }
+      const d = new Date(
+        +clean.slice(0,4), +clean.slice(4,6)-1, +clean.slice(6,8),
+        +clean.slice(9,11), +clean.slice(11,13), +clean.slice(13,15)||0
+      );
+      return { date: d, allDay: false };
+    };
+
+    const start = parseICSDate(dtstart);
+    const end = parseICSDate(dtend);
+    if(!start) continue;
+
+    events.push({
+      summary,
+      start: start.date,
+      end: end ? end.date : null,
+      allDay: start.allDay,
+      location: location || "",
+    });
+  }
+  return events;
+}
+
+// Convert parsed iCal events to planificateur events for current week
+function icalToWeekEvents(icalEvents){
+  const dates = getWeekDates();
+  const weekStart = new Date(dates[0]); weekStart.setHours(0,0,0,0);
+  const weekEnd = new Date(dates[6]); weekEnd.setHours(23,59,59,999);
+  const result = [];
+
+  icalEvents.forEach(ev => {
+    const evDate = ev.start;
+    if(evDate < weekStart || evDate > weekEnd) return;
+    if(ev.allDay) return; // Skip all-day events (can't slot them)
+
+    // Find which day of the week
+    const dayIdx = DAYS.findIndex((_,i) => {
+      const d = dates[i];
+      return d.getFullYear()===evDate.getFullYear() && d.getMonth()===evDate.getMonth() && d.getDate()===evDate.getDate();
+    });
+    if(dayIdx < 0) return;
+
+    const startH = evDate.getHours();
+    const startM = evDate.getMinutes();
+    if(startH < START_HOUR || startH >= END_HOUR) return; // Outside plannable range
+
+    let endH = END_HOUR, endM = 0;
+    if(ev.end){
+      endH = ev.end.getHours();
+      endM = ev.end.getMinutes();
+      if(endH > END_HOUR || (endH === END_HOUR && endM > 0)){ endH = END_HOUR; endM = 0; }
+      if(endH < START_HOUR) return;
+    }
+
+    const startTime = `${startH}h${String(startM).padStart(2,"0")}`;
+    const endTime = `${endH}h${String(endM).padStart(2,"0")}`;
+
+    result.push({
+      id: "gcal_" + uid(),
+      name: ev.summary + (ev.location ? ` (${ev.location})` : ''),
+      day: dayIdx,
+      startTime,
+      endTime,
+      category: gcalCategory,
+      color: gcalColor,
+      isRecurring: false,
+      source: "gcal",
+    });
+  });
+
+  return result;
+}
+
+async function syncGoogleCalendar(){
+  if(!gcalUrl){ syncStatus="error"; syncMessage="Aucune URL iCal configurée. Collez l'URL dans l'onglet Sync."; renderSyncStatus(); return; }
+
+  syncStatus = "loading";
+  syncMessage = "Synchronisation en cours…";
+  renderSyncStatus();
+
+  let icsText = null;
+  let errors = [];
+
+  for(const proxy of CORS_PROXIES){
+    try {
+      syncMessage = `Tentative via ${proxy.name}…`;
+      renderSyncStatus();
+
+      const controller = new AbortController();
+      const timeout = setTimeout(()=>controller.abort(), 12000);
+
+      const resp = await fetch(proxy.fn(gcalUrl), {
+        signal: controller.signal,
+        headers: { 'Accept': 'text/calendar, text/plain, */*' }
+      });
+      clearTimeout(timeout);
+
+      if(resp.ok){
+        const text = await resp.text();
+        if(text.includes("BEGIN:VCALENDAR")){
+          icsText = text;
+          break;
+        } else {
+          errors.push(`${proxy.name}: réponse reçue mais pas un calendrier ICS`);
+        }
+      } else {
+        errors.push(`${proxy.name}: erreur HTTP ${resp.status}`);
+      }
+    } catch(e){
+      const msg = e.name === 'AbortError' ? 'timeout' : e.message;
+      errors.push(`${proxy.name}: ${msg}`);
+      continue;
+    }
+  }
+
+  if(!icsText){
+    syncStatus = "error";
+    syncMessage = `Échec de la récupération via ${CORS_PROXIES.length} proxies. ` +
+      `Utilisez l'import de fichier ICS comme alternative.\n` +
+      `Détails: ${errors.join(' | ')}`;
+    renderSyncStatus();
+    return;
+  }
+
+  processICSData(icsText);
+}
+
+function processICSData(icsText){
+  try {
+    const allIcalEvents = parseICS(icsText);
+
+    gcalEvents = allIcalEvents.map(e=>({
+      summary: e.summary, start: e.start.toISOString(),
+      end: e.end ? e.end.toISOString() : null,
+      allDay: e.allDay, location: e.location
+    }));
+    localStorage.setItem("ts-gcal-events", JSON.stringify(gcalEvents));
+
+    // Remove old gcal events from fixedEvents
+    fixedEvents = fixedEvents.filter(e => e.source !== "gcal");
+
+    // Add current week's events
+    const restored = allIcalEvents.map ? allIcalEvents : gcalEvents.map(e=>({
+      ...e, start: new Date(e.start), end: e.end ? new Date(e.end) : null
+    }));
+    const weekEvents = icalToWeekEvents(restored);
+    fixedEvents.push(...weekEvents);
+
+    lastSyncTime = new Date().toLocaleString("fr-FR");
+    localStorage.setItem("ts-gcal-lastsync", lastSyncTime);
+
+    syncStatus = "success";
+    syncMessage = `✓ ${allIcalEvents.length} événement(s) total, ${weekEvents.length} cette semaine. Sync: ${lastSyncTime}`;
+
+    save();
+    autoSchedule();
+    render();
+  } catch(e){
+    syncStatus = "error";
+    syncMessage = "Erreur lors de l'analyse du calendrier: " + e.message;
+    renderSyncStatus();
+  }
+}
+
+function renderSyncStatus(){
+  const el = document.getElementById("sync-status-display");
+  if(!el) return;
+  el.className = `sync-status ${syncStatus}`;
+  el.innerHTML = `<div class="sync-dot ${syncStatus}"></div><span>${syncMessage || (syncStatus==='idle'?'Non synchronisé':'')}</span>`;
+}
+
+function saveGcalSettings(){
+  const urlInput = document.getElementById("gcal-url-input");
+  const catSelect = document.getElementById("gcal-cat-select");
+  const colorEl = document.querySelector("#gcal-color-picker .color-swatch.active");
+  if(urlInput) { gcalUrl = urlInput.value.trim(); localStorage.setItem("ts-gcal-url", gcalUrl); }
+  if(catSelect) { gcalCategory = catSelect.value; localStorage.setItem("ts-gcal-category", gcalCategory); }
+  if(colorEl) { gcalColor = colorEl.dataset.color; localStorage.setItem("ts-gcal-color", gcalColor); }
+}
+
+function clearGcalData(){
+  fixedEvents = fixedEvents.filter(e => e.source !== "gcal");
+  gcalEvents = [];
+  localStorage.removeItem("ts-gcal-events");
+  localStorage.removeItem("ts-gcal-lastsync");
+  lastSyncTime = "";
+  syncStatus = "idle";
+  syncMessage = "";
+  save(); autoSchedule(); render();
+}
+
+function renderSyncTab(){
+  const gcalCount = fixedEvents.filter(e=>e.source==="gcal").length;
+
+  let h = `<div class="sync-section">
+    <h4>📅 Google Agenda</h4>
+    <div class="sync-info">
+      <strong>Méthode 1 — URL iCal (auto) :</strong><br>
+      1. Ouvrez <a href="https://calendar.google.com/calendar/r/settings" target="_blank">Google Agenda → Paramètres</a><br>
+      2. Cliquez sur votre agenda à gauche<br>
+      3. Section « Intégrer l'agenda » → « Adresse secrète au format iCal »<br>
+      4. Copiez l'URL et collez-la ci-dessous<br><br>
+      <strong>Méthode 2 — Export fichier (si la sync échoue) :</strong><br>
+      1. Dans Paramètres → « Importer et exporter »<br>
+      2. Cliquez « Exporter » → téléchargez le .zip<br>
+      3. Dézippez et importez le fichier .ics ci-dessous
+    </div>
+
+    <div class="field">
+      <label class="field-label">URL iCal privée</label>
+      <div class="sync-input-group">
+        <input id="gcal-url-input" value="${gcalUrl}" placeholder="https://calendar.google.com/calendar/ical/..." oninput="saveGcalSettings()">
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label">Catégorie des événements importés</label>
+      <select id="gcal-cat-select" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fafbfd" onchange="saveGcalSettings()">
+        ${EVENT_CATS.map(c=>`<option value="${c.value}" ${gcalCategory===c.value?'selected':''}>${c.label}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label">Couleur</label>
+      <div class="color-picker" id="gcal-color-picker">
+        ${COLORS.map(c=>`<div class="color-swatch ${gcalColor===c?'active':''}" style="background:${c}" data-color="${c}" onclick="selectColor(this,'gcal-color-picker');saveGcalSettings()"></div>`).join('')}
+      </div>
+    </div>
+
+    <div id="sync-status-display" class="sync-status ${syncStatus}">
+      <div class="sync-dot ${syncStatus}"></div>
+      <span>${syncMessage || (lastSyncTime ? `Dernière sync: ${lastSyncTime}` : 'Non synchronisé')}</span>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <button class="btn-primary" style="flex:1;font-size:13px;padding:8px" onclick="syncGoogleCalendar()">⟳ Synchroniser via URL</button>
+      <button class="btn-danger-outline" style="font-size:12px;padding:8px 12px" onclick="clearGcalData()">Effacer</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:14px">
+      <h4 style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--text-secondary)">📁 Alternative : Import fichier ICS</h4>
+      <p style="font-size:11px;color:var(--text-muted);margin-bottom:8px;line-height:1.4">Si la sync URL ne fonctionne pas, exportez votre calendrier Google en fichier .ics et importez-le ici.</p>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="file" accept=".ics,.ical" onchange="handleICSUpload(this)" style="font-size:11px;flex:1">
+      </div>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:14px">
+      <h4 style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--text-secondary)">📋 Alternative : Coller le contenu ICS</h4>
+      <p style="font-size:11px;color:var(--text-muted);margin-bottom:8px;line-height:1.4">Ouvrez l'URL iCal dans un navigateur, copiez tout le texte (BEGIN:VCALENDAR...) et collez-le ici.</p>
+      <textarea id="gcal-ics-paste" rows="4" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:11px;font-family:monospace;resize:vertical;background:#fafbfd" placeholder="BEGIN:VCALENDAR&#10;VERSION:2.0&#10;..."></textarea>
+      <button class="btn-secondary" style="margin-top:6px;font-size:12px;width:100%" onclick="handleICSPaste()">Importer le contenu collé</button>
+    </div>
+
+    ${gcalCount > 0 ? `
+      <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">${gcalCount} événement(s) Google cette semaine :</div>
+      <div class="sync-event-list">
+        ${fixedEvents.filter(e=>e.source==="gcal").map(ev=>`
+          <div class="sync-ev-item">
+            <span class="ev-info">${ev.name}</span>
+            <span class="ev-day">${DAY_SHORT[ev.day]} ${ev.startTime}–${ev.endTime}</span>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+  </div>`;
+
+  document.getElementById("sync-tab").innerHTML = h;
+}
+
+// ─── Settings Tab ────────────────────────────────────────────────────────────
+function renderSettingsTab(){
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  const permLabel = {granted:'✓ Autorisées',denied:'✗ Bloquées',default:'Non demandées',unsupported:'Non supportées'};
+  const permClass = {granted:'granted',denied:'denied',default:'default',unsupported:'denied'};
+
+  let h = '';
+
+  // Wake/Sleep hours per day
+  h += `<div class="settings-section"><h4>⏰ Plage horaire par jour</h4>`;
+  h += `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Définissez vos heures de réveil et de coucher pour chaque jour.</p>`;
+  h += `<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 8px;align-items:center;font-size:13px">`;
+  h += `<div style="font-weight:600;font-size:11px;color:var(--text-muted)">Jour</div><div style="font-weight:600;font-size:11px;color:var(--text-muted)">🌅 Réveil</div><div style="font-weight:600;font-size:11px;color:var(--text-muted)">🌙 Coucher</div>`;
+  const wakeOpts = Array.from({length:16},(_,i)=>i+3); // 3h-18h
+  const sleepOpts = Array.from({length:9},(_,i)=>i+18); // 18h-26h
+  DAYS.forEach((d,i)=>{
+    h += `<div style="font-weight:500">${DAY_SHORT[i]}</div>`;
+    h += `<select onchange="setDayWake(${i},+this.value)" style="padding:6px;border:1px solid var(--border);border-radius:5px;font-size:13px;background:#fafbfd">`;
+    wakeOpts.forEach(v => h += `<option value="${v}" ${wakeHours[i]===v?'selected':''}>${v}h</option>`);
+    h += `</select>`;
+    h += `<select onchange="setDaySleep(${i},+this.value)" style="padding:6px;border:1px solid var(--border);border-radius:5px;font-size:13px;background:#fafbfd">`;
+    sleepOpts.forEach(v => h += `<option value="${v}" ${sleepHours[i]===v?'selected':''}>${v}h</option>`);
+    h += `</select>`;
+  });
+  h += `</div>`;
+  h += `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">`;
+  h += `<button class="btn-tiny" onclick="applySchedulePreset('all')">Appliquer Lun à tous</button>`;
+  h += `<button class="btn-tiny" onclick="applySchedulePreset('weekdays')">Lun→Ven identiques</button>`;
+  h += `<button class="btn-tiny" onclick="applySchedulePreset('weekend')">Sam→Dim identiques</button>`;
+  h += `</div>`;
+  h += `</div>`;
+
+  // PWA Install
+  h += `<div class="settings-section"><h4>📱 Installation</h4>`;
+  h += `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Installez l'app sur votre écran d'accueil pour un accès rapide et hors-ligne.</p>`;
+  h += `<button class="pwa-install-btn" id="pwa-install-btn" onclick="installPWA()">📲 Installer l'application</button>`;
+  if(window.matchMedia('(display-mode: standalone)').matches){
+    h += `<div style="font-size:11px;color:#166534;margin-top:6px">✓ Application déjà installée</div>`;
+  }
+  h += `</div>`;
+
+  // Notifications
+  h += `<div class="settings-section"><h4>🔔 Notifications</h4>`;
+  h += `<div class="settings-row">
+    <label>Permission navigateur</label>
+    <button class="notif-perm-btn ${permClass[perm]}" onclick="requestNotifPerm()">${permLabel[perm]}</button>
+  </div>`;
+  if(perm === 'denied'){
+    h += `<div style="font-size:11px;color:#991b1b;margin-bottom:8px">Les notifications sont bloquées. Allez dans les paramètres du navigateur pour les réactiver.</div>`;
+  }
+  h += `<div class="settings-row">
+    <label>Rappel automatique</label>
+    <div class="toggle-wrap ${notifEnabled?'on':''}" onclick="toggleNotif()" style="flex-shrink:0">
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+    </div>
+  </div>`;
+  h += `<div class="settings-row">
+    <label>Rappeler X minutes avant</label>
+    <select onchange="setNotifLead(this.value)">
+      ${[5,10,15,30,45,60].map(m=>`<option value="${m}" ${notifLeadMin===m?'selected':''}>${m} min</option>`).join('')}
+    </select>
+  </div>`;
+  h += `</div>`;
+
+  // WhatsApp
+  h += `<div class="settings-section"><h4>💬 WhatsApp</h4>`;
+  h += `<p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Recevez un lien WhatsApp pré-rempli au moment du rappel pour vous envoyer un message.</p>`;
+  h += `<div class="settings-row">
+    <label>Activer WhatsApp</label>
+    <div class="toggle-wrap ${waEnabled?'on':''}" onclick="toggleWA()" style="flex-shrink:0">
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+    </div>
+  </div>`;
+  h += `<div class="settings-row">
+    <label>Mon numéro</label>
+    <input type="tel" id="wa-number" value="${waNumber}" placeholder="+33612345678" onchange="setWANumber(this.value)" style="flex:1">
+  </div>`;
+  h += `<div style="font-size:10px;color:var(--text-muted)">Format international sans espaces : +33612345678</div>`;
+  h += `</div>`;
+
+  // Data
+  h += `<div class="settings-section"><h4>💾 Données</h4>`;
+  h += `<button class="btn-secondary" style="width:100%;font-size:12px;margin-bottom:6px" onclick="exportData()">📤 Exporter (JSON)</button>`;
+  h += `<button class="btn-secondary" style="width:100%;font-size:12px;margin-bottom:6px" onclick="document.getElementById('import-file').click()">📥 Importer (JSON)</button>`;
+  h += `<input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this)">`;
+  h += `<button class="btn-tiny danger" style="font-size:11px;margin-top:4px" onclick="if(confirm('Supprimer TOUTES les données ?')){localStorage.clear();location.reload();}">🗑 Réinitialiser</button>`;
+  h += `</div>`;
+
+  // Google Drive Sync
+  const connected = gdIsConnected();
+  const statusIcon = {syncing:'🔄',success:'✅',error:'❌','':''}[gdSyncStatus]||'';
+  h += `<div class="settings-section"><h4>☁️ Synchronisation Google Drive</h4>`;
+  h += `<p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Synchronisez vos données entre appareils via un fichier JSON dans votre Google Drive.</p>`;
+
+  // Client ID
+  h += `<div class="settings-row" style="flex-direction:column;align-items:stretch">
+    <label style="margin-bottom:4px">Client ID Google <span style="font-weight:400;color:var(--text-muted)">(requis)</span></label>
+    <input type="text" value="${gdClientId}" placeholder="123456789-xxx.apps.googleusercontent.com" 
+      onchange="gdSetClientId(this.value)" 
+      style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:monospace;background:#fafbfd">
+  </div>`;
+
+  // Instructions toggle
+  h += `<details style="margin:8px 0;font-size:11px;color:var(--text-muted)">
+    <summary style="cursor:pointer;font-weight:600;color:var(--text-secondary)">📖 Comment obtenir un Client ID ?</summary>
+    <ol style="padding-left:18px;margin-top:6px;line-height:1.6">
+      <li>Allez sur <a href="https://console.cloud.google.com" target="_blank" style="color:#3b82f6">console.cloud.google.com</a></li>
+      <li>Créez un nouveau projet (ex: "Planificateur")</li>
+      <li>Menu → <b>APIs & Services → Bibliothèque</b> → activez <b>Google Drive API</b></li>
+      <li>Menu → <b>APIs & Services → Identifiants</b> → <b>Créer → ID client OAuth</b></li>
+      <li>Si demandé, configurez l'écran de consentement (type Externe, juste votre email)</li>
+      <li>Type : <b>Application Web</b></li>
+      <li>Origines JavaScript autorisées : ajoutez <code>${location.origin}</code></li>
+      <li>Copiez le <b>Client ID</b> et collez-le ci-dessus</li>
+    </ol>
+  </details>`;
+
+  // Connection status
+  if(connected){
+    h += `<div style="padding:8px 10px;background:#ecfdf5;border-radius:6px;font-size:12px;color:#166534;margin-bottom:8px">
+      ✅ Connecté à Google Drive ${gdFileId ? '· fichier trouvé' : ''}
+    </div>`;
+    h += `<div class="settings-row">
+      <label>Synchronisation auto</label>
+      <div class="toggle-wrap ${gdAutoSync?'on':''}" onclick="gdToggleAutoSync()" style="flex-shrink:0">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      </div>
+    </div>`;
+    h += `<div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap">
+      <button class="btn-secondary" style="flex:1;font-size:12px;padding:8px" onclick="gdFullSync()">🔄 Synchroniser ${statusIcon}</button>
+      <button class="btn-secondary" style="font-size:12px;padding:8px" onclick="gdPush()">⬆️ Envoyer</button>
+      <button class="btn-secondary" style="font-size:12px;padding:8px" onclick="gdPull()">⬇️ Récupérer</button>
+    </div>`;
+    if(gdLastSync){
+      const d = new Date(gdLastSync);
+      h += `<div style="font-size:10px;color:var(--text-muted)">Dernière sync : ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR')}</div>`;
+    }
+    h += `<button class="btn-tiny" style="font-size:11px;margin-top:8px;color:#991b1b" onclick="gdDisconnect()">Déconnecter Google</button>`;
+  } else {
+    if(gdClientId){
+      h += `<button class="btn-primary" style="width:100%;font-size:13px" onclick="gdConnect()">🔗 Connecter Google Drive</button>`;
+      if(gdSyncStatus==='error'){
+        h += `<div style="padding:6px 10px;background:#fef2f2;border-radius:6px;font-size:11px;color:#991b1b;margin-top:6px">Erreur de connexion. Vérifiez votre Client ID et les origines autorisées.</div>`;
+      }
+    } else {
+      h += `<div style="padding:8px 10px;background:var(--border-light);border-radius:6px;font-size:12px;color:var(--text-muted)">
+        Entrez votre Client ID Google ci-dessus pour activer la synchronisation.
+      </div>`;
+    }
+  }
+  h += `</div>`;
+
+  document.getElementById("settings-tab").innerHTML = h;
+
+  // Show install button if prompt available
+  if(deferredInstallPrompt) document.getElementById("pwa-install-btn").style.display = 'block';
+}
+
+function saveWakeSleep(){
+  localStorage.setItem("ts-wake-hours", JSON.stringify(wakeHours));
+  localStorage.setItem("ts-sleep-hours", JSON.stringify(sleepHours));
+  recalcGrid(); autoSchedule(); render();
+}
+function setDayWake(d,h){
+  if(h >= sleepHours[d]) { alert('Le réveil doit être avant le coucher.'); renderSettingsTab(); return; }
+  wakeHours[d]=h; saveWakeSleep();
+}
+function setDaySleep(d,h){
+  if(h <= wakeHours[d]) { alert('Le coucher doit être après le réveil.'); renderSettingsTab(); return; }
+  sleepHours[d]=h; saveWakeSleep();
+}
+function applySchedulePreset(mode){
+  if(mode==='all'){
+    for(let i=1;i<7;i++){ wakeHours[i]=wakeHours[0]; sleepHours[i]=sleepHours[0]; }
+  } else if(mode==='weekdays'){
+    for(let i=1;i<5;i++){ wakeHours[i]=wakeHours[0]; sleepHours[i]=sleepHours[0]; }
+  } else if(mode==='weekend'){
+    sleepHours[6]=sleepHours[5]; wakeHours[6]=wakeHours[5];
+  }
+  saveWakeSleep();
+}
+
+function requestNotifPerm(){
+  if(!('Notification' in window)){ alert('Votre navigateur ne supporte pas les notifications.'); return; }
+  Notification.requestPermission().then(p => {
+    if(p === 'granted' && !notifEnabled){ toggleNotif(); }
+    renderSettingsTab();
+  });
+}
+
+function toggleNotif(){
+  notifEnabled = !notifEnabled;
+  localStorage.setItem("ts-notif-enabled", notifEnabled);
+  if(notifEnabled && 'Notification' in window && Notification.permission === 'default'){
+    Notification.requestPermission().then(renderSettingsTab);
+  } else {
+    renderSettingsTab();
+  }
+}
+
+function setNotifLead(val){
+  notifLeadMin = +val;
+  localStorage.setItem("ts-notif-lead", val);
+}
+
+function toggleWA(){
+  waEnabled = !waEnabled;
+  localStorage.setItem("ts-wa-enabled", waEnabled);
+  renderSettingsTab();
+}
+
+function setWANumber(val){
+  waNumber = val.replace(/[\s\-\.]/g, '');
+  localStorage.setItem("ts-wa-number", waNumber);
+}
+
+function exportData(){
+  const data = {
+    goals, fixedEvents: fixedEvents.filter(e=>e.source!=='gcal'),
+    scheduledTasks, punctualTasks,
+    settings: { notifEnabled, notifLeadMin, waEnabled, waNumber, gcalUrl, gcalCategory, gcalColor, wakeHours, sleepHours }
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'planificateur-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+
+function importData(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if(data.goals) { goals = data.goals; localStorage.setItem("ts-goals", JSON.stringify(goals)); }
+      if(data.fixedEvents) { fixedEvents = data.fixedEvents; localStorage.setItem("ts-events", JSON.stringify(fixedEvents)); }
+      if(data.scheduledTasks) { scheduledTasks = data.scheduledTasks; localStorage.setItem("ts-tasks", JSON.stringify(scheduledTasks)); }
+      if(data.punctualTasks) { punctualTasks = data.punctualTasks; localStorage.setItem("ts-punctual", JSON.stringify(punctualTasks)); }
+      if(data.settings){
+        const s = data.settings;
+        if(s.notifEnabled !== undefined){ notifEnabled = s.notifEnabled; localStorage.setItem("ts-notif-enabled", notifEnabled); }
+        if(s.notifLeadMin){ notifLeadMin = s.notifLeadMin; localStorage.setItem("ts-notif-lead", notifLeadMin); }
+        if(s.waEnabled !== undefined){ waEnabled = s.waEnabled; localStorage.setItem("ts-wa-enabled", waEnabled); }
+        if(s.waNumber){ waNumber = s.waNumber; localStorage.setItem("ts-wa-number", waNumber); }
+        if(s.gcalUrl){ gcalUrl = s.gcalUrl; localStorage.setItem("ts-gcal-url", gcalUrl); }
+        if(s.wakeHours){ wakeHours = s.wakeHours; localStorage.setItem("ts-wake-hours", JSON.stringify(wakeHours)); }
+        if(s.sleepHours){ sleepHours = s.sleepHours; localStorage.setItem("ts-sleep-hours", JSON.stringify(sleepHours)); }
+        recalcGrid();
+      }
+      autoSchedule(); render();
+      alert('Données importées avec succès !');
+    } catch(err){ alert('Erreur de lecture du fichier JSON.'); }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ─── Google Drive Sync ──────────────────────────────────────────────────────
+function gdInitTokenClient(){
+  if(!gdClientId || typeof google === 'undefined') return;
+  try {
+    gdTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: gdClientId,
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: (resp) => {
+        if(resp.error){ gdSyncStatus='error'; renderSettingsTab(); return; }
+        gdAccessToken = resp.access_token;
+        gdTokenExpiry = Date.now() + (resp.expires_in * 1000);
+        localStorage.setItem("ts-gd-token", gdAccessToken);
+        localStorage.setItem("ts-gd-token-expiry", gdTokenExpiry);
+        gdSyncStatus='success';
+        renderSettingsTab();
+      },
+    });
+  } catch(e){ console.warn("GIS init failed:", e); }
+}
+
+function gdConnect(){
+  if(!gdClientId){ alert("Entrez d'abord votre Client ID Google."); return; }
+  if(!gdTokenClient) gdInitTokenClient();
+  if(!gdTokenClient){ alert("La librairie Google n'est pas chargée. Vérifiez votre connexion."); return; }
+  gdTokenClient.requestAccessToken({prompt:'consent'});
+}
+
+function gdDisconnect(){
+  if(gdAccessToken && typeof google !== 'undefined'){
+    try { google.accounts.oauth2.revoke(gdAccessToken); } catch(e){}
+  }
+  gdAccessToken=''; gdTokenExpiry=0; gdFileId='';
+  localStorage.removeItem("ts-gd-token");
+  localStorage.removeItem("ts-gd-token-expiry");
+  localStorage.removeItem("ts-gd-file-id");
+  gdSyncStatus='';
+  renderSettingsTab();
+}
+
+function gdIsConnected(){ return gdAccessToken && Date.now() < gdTokenExpiry; }
+
+function gdSetClientId(val){
+  gdClientId = val.trim();
+  localStorage.setItem("ts-gd-client-id", gdClientId);
+  gdTokenClient = null; // Reset to reinit with new ID
+  gdInitTokenClient();
+}
+
+function gdToggleAutoSync(){
+  gdAutoSync = !gdAutoSync;
+  localStorage.setItem("ts-gd-auto-sync", gdAutoSync);
+  renderSettingsTab();
+}
+
+async function gdApiCall(url, opts={}){
+  if(!gdIsConnected()){
+    // Try silent refresh
+    if(gdTokenClient){
+      return new Promise((resolve, reject) => {
+        const origCb = gdTokenClient.callback;
+        gdTokenClient.callback = (resp) => {
+          origCb(resp);
+          if(resp.error) reject(new Error(resp.error));
+          else gdApiCall(url, opts).then(resolve).catch(reject);
+        };
+        gdTokenClient.requestAccessToken({prompt:''});
+      });
+    }
+    throw new Error('Not connected');
+  }
+  const headers = {'Authorization': 'Bearer ' + gdAccessToken, ...(opts.headers||{})};
+  const resp = await fetch(url, {...opts, headers});
+  if(!resp.ok) throw new Error(`Drive API ${resp.status}: ${await resp.text()}`);
+  return resp;
+}
+
+async function gdFindFile(){
+  const resp = await gdApiCall("https://www.googleapis.com/drive/v3/files?q=name%3D'planificateur-sync.json'+and+trashed%3Dfalse&spaces=drive&fields=files(id,modifiedTime)");
+  const data = await resp.json();
+  if(data.files && data.files.length > 0){
+    gdFileId = data.files[0].id;
+    localStorage.setItem("ts-gd-file-id", gdFileId);
+    return data.files[0];
+  }
+  return null;
+}
+
+function gdBuildSyncData(){
+  return {
+    version: 2,
+    timestamp: new Date().toISOString(),
+    goals, fixedEvents: fixedEvents.filter(e=>e.source!=='gcal'),
+    scheduledTasks, punctualTasks,
+    settings: { notifEnabled, notifLeadMin, waEnabled, waNumber, wakeHours, sleepHours }
+  };
+}
+
+function gdApplyData(data){
+  if(data.goals) { goals = data.goals; localStorage.setItem("ts-goals", JSON.stringify(goals)); }
+  if(data.fixedEvents) { fixedEvents = data.fixedEvents; localStorage.setItem("ts-events", JSON.stringify(fixedEvents)); }
+  if(data.scheduledTasks) { scheduledTasks = data.scheduledTasks; localStorage.setItem("ts-tasks", JSON.stringify(scheduledTasks)); }
+  if(data.punctualTasks) { punctualTasks = data.punctualTasks; localStorage.setItem("ts-punctual", JSON.stringify(punctualTasks)); }
+  if(data.settings){
+    const s = data.settings;
+    if(s.notifEnabled !== undefined){ notifEnabled = s.notifEnabled; localStorage.setItem("ts-notif-enabled", notifEnabled); }
+    if(s.notifLeadMin){ notifLeadMin = s.notifLeadMin; localStorage.setItem("ts-notif-lead", notifLeadMin); }
+    if(s.waEnabled !== undefined){ waEnabled = s.waEnabled; localStorage.setItem("ts-wa-enabled", waEnabled); }
+    if(s.waNumber){ waNumber = s.waNumber; localStorage.setItem("ts-wa-number", waNumber); }
+    if(s.wakeHours){ wakeHours = s.wakeHours; localStorage.setItem("ts-wake-hours", JSON.stringify(wakeHours)); }
+    if(s.sleepHours){ sleepHours = s.sleepHours; localStorage.setItem("ts-sleep-hours", JSON.stringify(sleepHours)); }
+    recalcGrid();
+  }
+}
+
+async function gdPush(){
+  gdSyncStatus='syncing';
+  try {
+    const data = gdBuildSyncData();
+    const body = JSON.stringify(data);
+
+    if(gdFileId){
+      // Update existing file
+      await gdApiCall(`https://www.googleapis.com/upload/drive/v3/files/${gdFileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body
+      });
+    } else {
+      // Find or create
+      const existing = await gdFindFile();
+      if(existing){
+        await gdApiCall(`https://www.googleapis.com/upload/drive/v3/files/${gdFileId}?uploadType=media`, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body
+        });
+      } else {
+        // Create new file with multipart upload
+        const metadata = JSON.stringify({name: 'planificateur-sync.json', mimeType: 'application/json'});
+        const boundary = '---planificateur' + Date.now();
+        const multipart =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+        const resp = await gdApiCall('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+          method: 'POST',
+          headers: {'Content-Type': `multipart/related; boundary=${boundary}`},
+          body: multipart
+        });
+        const created = await resp.json();
+        gdFileId = created.id;
+        localStorage.setItem("ts-gd-file-id", gdFileId);
+      }
+    }
+    gdLastSync = new Date().toISOString();
+    localStorage.setItem("ts-gd-last-sync", gdLastSync);
+    gdSyncStatus='success';
+  } catch(e){
+    console.error("Drive push error:", e);
+    gdSyncStatus='error';
+  }
+  renderSettingsTab();
+}
+
+async function gdPull(){
+  gdSyncStatus='syncing';
+  try {
+    if(!gdFileId){
+      const existing = await gdFindFile();
+      if(!existing){ gdSyncStatus='error'; alert("Aucun fichier trouvé sur Google Drive."); renderSettingsTab(); return; }
+    }
+    const resp = await gdApiCall(`https://www.googleapis.com/drive/v3/files/${gdFileId}?alt=media`);
+    const data = await resp.json();
+    if(!data.version){ throw new Error("Format invalide"); }
+    gdApplyData(data);
+    gdLastSync = new Date().toISOString();
+    localStorage.setItem("ts-gd-last-sync", gdLastSync);
+    gdSyncStatus='success';
+    autoSchedule(); render();
+  } catch(e){
+    console.error("Drive pull error:", e);
+    gdSyncStatus='error';
+    alert("Erreur lors de la récupération : " + e.message);
+  }
+  renderSettingsTab();
+}
+
+async function gdFullSync(){
+  gdSyncStatus='syncing';
+  renderSettingsTab();
+  try {
+    if(!gdFileId) await gdFindFile();
+    if(gdFileId){
+      // Get remote timestamp
+      const metaResp = await gdApiCall(`https://www.googleapis.com/drive/v3/files/${gdFileId}?fields=modifiedTime`);
+      const meta = await metaResp.json();
+      const remoteTime = new Date(meta.modifiedTime).getTime();
+      const localTime = gdLastSync ? new Date(gdLastSync).getTime() : 0;
+
+      if(remoteTime > localTime + 5000){
+        // Remote is newer - pull
+        const resp = await gdApiCall(`https://www.googleapis.com/drive/v3/files/${gdFileId}?alt=media`);
+        const data = await resp.json();
+        if(data.version){
+          gdApplyData(data);
+          autoSchedule(); render();
+        }
+      }
+    }
+    // Push local state
+    await gdPush();
+  } catch(e){
+    console.error("Full sync error:", e);
+    gdSyncStatus='error';
+    renderSettingsTab();
+  }
+}
+
+// Init GIS on load
+setTimeout(()=>{ if(gdClientId) gdInitTokenClient(); }, 1000);
+
+// ─── Notification Engine ─────────────────────────────────────────────────────
+function buildWAUrl(taskName, timeStr, dayName){
+  const num = waNumber.replace(/\+/,'');
+  const msg = encodeURIComponent(`🎯 Rappel : ${taskName}\n📅 ${dayName} à ${timeStr}\n⏱ C'est bientôt l'heure !`);
+  return `https://wa.me/${num}?text=${msg}`;
+}
+
+function showInAppToast(task, waUrl){
+  const container = document.getElementById("toast-container");
+  const id = 'toast-' + task.id;
+  const dayName = DAYS[task.day] || '';
+
+  const div = document.createElement('div');
+  div.className = 'notif-toast';
+  div.id = id;
+  div.innerHTML = `
+    <div class="toast-header">
+      <div class="toast-icon" style="background:${task.color}20;color:${task.color}">🔔</div>
+      <div class="toast-title">${task.name}</div>
+      <button class="toast-close" onclick="dismissToast('${id}')">✕</button>
+    </div>
+    <div class="toast-body">${dayName} à ${task.startTime} (dans ${notifLeadMin} min)</div>
+    <div class="toast-actions">
+      <button class="toast-btn-done" onclick="markTaskDone('${task.id}');dismissToast('${id}')">✓ Fait</button>
+      ${waUrl ? `<button class="toast-btn-wa" onclick="window.open('${waUrl}','_blank');dismissToast('${id}')">💬 WhatsApp</button>` : ''}
+      <button class="toast-btn-dismiss" onclick="dismissToast('${id}')">OK</button>
+    </div>
+  `;
+  container.appendChild(div);
+
+  // Auto-dismiss after 30s
+  setTimeout(() => dismissToast(id), 30000);
+}
+
+function dismissToast(id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.classList.add('hiding');
+  setTimeout(() => el.remove(), 300);
+}
+
+function checkNotifications(){
+  if(!notifEnabled) return;
+
+  const now = new Date();
+  const dates = getWeekDates();
+
+  // Only check tasks for today
+  const todayIdx = DAYS.findIndex((_, i) => {
+    const d = dates[i];
+    return d && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  });
+  if(todayIdx < 0) return;
+
+  const todayTasks = scheduledTasks.filter(t => t.day === todayIdx && !t.status);
+
+  todayTasks.forEach(task => {
+    // Already notified?
+    const notifKey = task.id + '-' + now.toDateString();
+    if(notifiedTaskIds.has(notifKey)) return;
+
+    // Parse task start time to today's date
+    const slot = timeToSlot(task.startTime);
+    const taskMin = START_HOUR * 60 + slot * SLOT_MIN;
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const diff = taskMin - nowMin;
+
+    // Trigger if within lead time window (but not past)
+    if(diff > 0 && diff <= notifLeadMin){
+      notifiedTaskIds.add(notifKey);
+      localStorage.setItem("ts-notified", JSON.stringify([...notifiedTaskIds]));
+
+      const dayName = DAYS[task.day];
+      const waUrl = (waEnabled && waNumber) ? buildWAUrl(task.name, task.startTime, dayName) : '';
+
+      // Browser notification
+      if('Notification' in window && Notification.permission === 'granted'){
+        const notif = new Notification('🎯 ' + task.name, {
+          body: `${dayName} à ${task.startTime} (dans ~${diff} min)`,
+          icon: 'icon.svg',
+          tag: task.id,
+          data: { taskId: task.id, waUrl },
+          actions: waUrl ? [
+            { action: 'done', title: '✓ Fait' },
+            { action: 'whatsapp', title: '💬 WhatsApp' }
+          ] : [
+            { action: 'done', title: '✓ Fait' }
+          ],
+          requireInteraction: true
+        });
+        notif.onclick = () => { window.focus(); notif.close(); };
+      }
+
+      // In-app toast (always shown)
+      showInAppToast(task, waUrl);
+    }
+  });
+}
+
+// Clean old notified IDs daily
+function cleanNotifiedIds(){
+  const today = new Date().toDateString();
+  const cleaned = [...notifiedTaskIds].filter(k => k.endsWith(today));
+  notifiedTaskIds = new Set(cleaned);
+  localStorage.setItem("ts-notified", JSON.stringify(cleaned));
+}
+
+// ─── PWA Install ─────────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('pwa-install-btn');
+  if(btn) btn.style.display = 'block';
+});
+
+function installPWA(){
+  if(!deferredInstallPrompt){ alert('L\'installation n\'est pas disponible. Utilisez le menu du navigateur.'); return; }
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(result => {
+    deferredInstallPrompt = null;
+    const btn = document.getElementById('pwa-install-btn');
+    if(btn) btn.style.display = 'none';
+  });
+}
+
+// Listen for SW messages (markDone from notification click)
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', event => {
+    if(event.data && event.data.type === 'markDone'){
+      markTaskDone(event.data.taskId);
+    }
+  });
+}
+
+// ─── Mobile Navigation ───────────────────────────────────────────────────────
+const isMobile = () => window.innerWidth <= 768;
+
+function toggleSidebar(){
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('open');
+  document.body.classList.toggle('sidebar-open', sb.classList.contains('open'));
+}
+
+function mobileNavTab(tab){
+  const sb = document.getElementById('sidebar');
+  if(!sb.classList.contains('open')){ sb.classList.add('open'); document.body.classList.add('sidebar-open'); }
+  switchTab(tab);
+  updateMobileNav();
+}
+
+function mobileShowView(view){
+  const sb = document.getElementById('sidebar');
+  if(sb.classList.contains('open')) toggleSidebar();
+
+  if(view === 'today'){
+    // Find today's day index
+    const dates = getWeekDates();
+    const now = new Date();
+    const todayIdx = DAYS.findIndex((_, i) => {
+      const d = dates[i];
+      return d && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    });
+    if(todayIdx >= 0){
+      weekOffset = 0;
+      selectedDay = todayIdx;
+      currentView = 'day';
+    } else {
+      // If not in this week, go to today
+      weekOffset = 0;
+      selectedDay = (new Date().getDay() + 6) % 7; // Convert JS Sunday=0 to Monday=0
+      currentView = 'day';
+    }
+  } else {
+    currentView = 'week';
+  }
+  render();
+  updateMobileNav();
+}
+
+function updateMobileNav(){
+  if(!isMobile()) return;
+  document.querySelectorAll('.mobile-nav button').forEach(b => b.classList.remove('active'));
+  if(currentView === 'week') document.getElementById('mnav-week')?.classList.add('active');
+  else document.getElementById('mnav-today')?.classList.add('active');
+}
+
+// Swipe gesture for week navigation
+let touchStartX = 0, touchStartY = 0;
+document.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+
+document.addEventListener('touchend', e => {
+  if(!isMobile()) return;
+  const sidebar = document.getElementById('sidebar');
+  if(sidebar.classList.contains('open')) return; // Don't swipe when sidebar is open
+
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+
+  // Only trigger if horizontal swipe is dominant and > 80px
+  if(Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5){
+    if(currentView === 'week'){
+      changeWeek(dx < 0 ? 1 : -1);
+    } else if(currentView === 'day'){
+      // Swipe to change day
+      if(dx < 0 && selectedDay < 6){ selectedDay++; render(); }
+      else if(dx > 0 && selectedDay > 0){ selectedDay--; render(); }
+      else if(dx < 0 && selectedDay === 6){ weekOffset++; selectedDay = 0; render(); }
+      else if(dx > 0 && selectedDay === 0){ weekOffset--; selectedDay = 6; render(); }
+    }
+  }
+}, { passive: true });
+
+// Auto-detect mobile: start with daily view (today)
+function initMobile(){
+  if(isMobile()){
+    const now = new Date();
+    selectedDay = (now.getDay() + 6) % 7; // Monday = 0
+    currentView = 'day';
+    // Add bottom padding for mobile nav
+    document.querySelector('.main').style.paddingBottom = '60px';
+  }
+}
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+// On week change, re-import gcal events for the new week
+const origChangeWeek = changeWeek;
+changeWeek = function(d){
+  if(d===0) weekOffset=0; else weekOffset+=d;
+  // Re-map gcal events for new week
+  if(gcalEvents.length){
+    fixedEvents = fixedEvents.filter(e => e.source !== "gcal");
+    // Restore dates from stored gcal events
+    const restored = gcalEvents.map(e => ({
+      ...e,
+      start: new Date(e.start || e.date),
+      end: e.end ? new Date(e.end) : null,
+    }));
+    const weekEvents = icalToWeekEvents(restored);
+    fixedEvents.push(...weekEvents);
+    save();
+  }
+  autoSchedule();
+  render();
+};
+
+// Restore cached gcal events for current week (works even if network sync fails)
+if(gcalEvents.length){
+  fixedEvents = fixedEvents.filter(e => e.source !== "gcal");
+  const restored = gcalEvents.map(e => ({
+    ...e,
+    start: new Date(e.start || e.date),
+    end: e.end ? new Date(e.end) : null,
+  }));
+  const weekEvents = icalToWeekEvents(restored);
+  fixedEvents.push(...weekEvents);
+  save();
+}
+
+initMobile();
+autoSchedule();
+render();
+updateMobileNav();
+
+// Auto-sync on load if URL is configured (refreshes cached data)
+if(gcalUrl){
+  setTimeout(()=>syncGoogleCalendar(), 500);
+}
+
+// Auto-sync from Google Drive on load
+if(gdAutoSync && gdAccessToken && Date.now() < gdTokenExpiry){
+  setTimeout(()=>gdFullSync(), 1500);
+}
+
+// Register Service Worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    console.log('SW registered:', reg.scope);
+  }).catch(err => console.log('SW registration failed:', err));
+}
+
+// Start notification checker (every 30 seconds)
+cleanNotifiedIds();
+setInterval(checkNotifications, 30000);
+setTimeout(checkNotifications, 2000); // First check after 2s
+</script>
+</body>
+</html>
